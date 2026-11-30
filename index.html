@@ -5624,6 +5624,24 @@ body:has(.snp) .room-chat-launcher:not(.open),body:has(.snp) .att-fab{display:no
   @keyframes nfjDrop{ from{ transform:translateY(-60vh) rotate(-25deg) scale(.3); } }
   @keyframes nfjRing{ 20%{ transform:rotate(18deg); } 45%{ transform:rotate(-14deg); } 70%{ transform:rotate(8deg); } }
   @keyframes nfjBad{ 25%{ translate:9px 0; } 75%{ translate:-9px 0; } }
+  /* فانوس في الضلمة + انفخ في نار الرعاة */
+  .nfl{ padding:0; background:linear-gradient(180deg,#0b0d2e,#2a1c4e 60%,#4a3152); }
+  .nfl-world{ position:absolute; inset:0; }
+  .nfl-spot{ position:absolute; translate:-50% -50%; border:0; padding:6px; background:none; font-family:'Cairo',sans-serif; font-size:64px; line-height:1.2; cursor:pointer; color:#fff; }
+  .nfl-spot small{ display:block; font-size:12px; font-weight:800; min-height:20px; color:#FFDE94; }
+  .nfl-dark{ position:absolute; inset:0; z-index:2; pointer-events:none; transition:opacity 1.2s ease; background:radial-gradient(circle at var(--lx,50%) var(--ly,55%),rgba(255,190,80,.14) 0,rgba(0,0,0,.05) 55px,rgba(0,0,5,.985) 125px); }
+  .nfl-head{ position:absolute; z-index:3; left:16px; right:16px; top:calc(env(safe-area-inset-top,0px) + 62px); pointer-events:none; text-shadow:0 2px 8px #000; }
+  .nfl-end{ position:absolute; z-index:4; left:20px; right:20px; bottom:calc(env(safe-area-inset-bottom,0px) + 28px); display:none; flex-direction:column; align-items:center; gap:12px; }
+  .nfl.found .nfl-dark{ opacity:0; } .nfl.found .nfl-end{ display:flex; animation:nfgUp .9s ease .6s both; }
+  .nfl.found .nfl-house{ display:none; } .nfl.found .nfl-manger{ left:50% !important; top:42% !important; font-size:104px; filter:drop-shadow(0 0 40px #ffcf5c); pointer-events:none; }
+  .nff-scene{ position:relative; width:260px; height:220px; flex:none; }
+  .nff-glow{ pointer-events:none; position:absolute; inset:-60px; border-radius:50%; background:radial-gradient(circle,rgba(255,150,40,.75),transparent 62%); opacity:calc(.12 + var(--f,0)*.88); }
+  .nff-fire{ position:absolute; left:50%; bottom:34px; translate:-50% 0; font-size:110px; line-height:1; transform-origin:50% 100%; scale:calc(.35 + var(--f,0)*.9); filter:brightness(calc(.55 + var(--f,0)*.6)); }
+  .nff-logs{ position:absolute; left:50%; bottom:8px; translate:-50% 0; font-size:46px; white-space:nowrap; }
+  .nff-folk{ position:absolute; bottom:12px; font-size:48px; opacity:calc(.15 + var(--f,0)*.85); }
+  .nff-bar{ width:220px; height:10px; border-radius:10px; background:rgba(255,255,255,.14); overflow:hidden; }
+  .nff-bar i{ display:block; height:100%; width:calc(var(--f,0)*100%); background:linear-gradient(90deg,#ffde94,#ff7a1a); }
+  .nff-alt{ touch-action:none; user-select:none; -webkit-user-select:none; background:transparent; color:#FFDE94; border:1px solid rgba(255,222,148,.6); }
   @media (prefers-reduced-motion:reduce){ .nf-card,#nf-greet,#nf-greet *,#nf-greet *::after{ animation:none !important; } }
 
   /* ---------- مركز الألعاب ---------- */
@@ -13534,6 +13552,83 @@ function nfjCounters(o){
     setTimeout(function(){ const t0 = performance.now(); (function step(n){ const k = Math.max(0, Math.min(1,(n-t0)/1100)); el.textContent = nfAr(Math.round(to*(1-Math.pow(1-k,3)))); if(k<1 && el.isConnected) requestAnimationFrame(step); })(t0); }, 3100);
   });
 }
+/* نعيد تشغيل أنيميشن شاشة التهنئة من الأول */
+function nfjReveal(o){ const st = o.querySelector('.nfg-stage'); o.insertBefore(st, st.nextSibling); nfjCounters(o); }
+/* فانوس في الضلمة: يخبّط على البيوت لحد ما يلاقي المذود */
+function nfjLantern(o){
+  const house = function(x,y){ return '<button type="button" class="nfl-spot nfl-house" style="left:'+x+'%;top:'+y+'%" aria-label="خبّط على الباب">🏠<small></small></button>'; };
+  const d = nfjPanel(o, '<div class="nfl-world">'+house(74,35)+house(25,50)+house(72,67)
+    + '<button type="button" class="nfl-spot nfl-manger" style="left:24%;top:79%" aria-label="المذود">🛖<small></small></button></div><div class="nfl-dark"></div>'
+    + '<div class="nfl-head"><h3>فانوس في الضلمة 🏮</h3><p class="nfl-msg" aria-live="polite">حرّك صباعك علشان تنوّر الطريق، وخبّط على البيوت</p></div>'
+    + '<div class="nfl-end"><p>«إِذْ لَمْ يَكُنْ لَهُمَا مَوْضِعٌ فِي الْمَنْزِلِ»<br><small>لوقا ٢ : ٧</small></p><h3>وإنت، فاتح له مكان؟</h3><button type="button" class="nfj-btn">قلبي مفتوح ليك 🤍</button></div>'
+    + '<button type="button" class="nfj-skip">تخطّي ⏭</button>');
+  d.classList.add('nfl');
+  const msg = d.querySelector('.nfl-msg'), manger = d.querySelector('.nfl-manger'); let knocked = 0;
+  const light = function(e){ const r = d.getBoundingClientRect(); d.style.setProperty('--lx', (e.clientX-r.left)+'px'); d.style.setProperty('--ly', (e.clientY-r.top)+'px'); };
+  d.addEventListener('pointerdown', light); d.addEventListener('pointermove', light);
+  d.querySelectorAll('.nfl-house').forEach(function(h){
+    h.addEventListener('click', function(){
+      try{ vibrate([25,60,25]); }catch(e){}
+      if(!h.dataset.k){ h.dataset.k = '1'; knocked++; h.querySelector('small').textContent = 'مفيش مكان 🚪'; }
+      msg.textContent = knocked<3 ? 'مفيش مكان… دوّر على بيت تاني' : 'كل الأبواب اتقفلت… دوّر على المذود';
+    });
+  });
+  manger.addEventListener('click', function(){
+    if(knocked<3){ msg.textContent = 'خبّط على البيوت الأول ('+nfAr(knocked)+' من ٣)'; return; }
+    d.classList.add('found'); d.querySelector('.nfj-skip').remove(); manger.innerHTML = '👶<small></small>';
+    d.querySelector('.nfl-head h3').textContent = 'هنا اتولد النور ✨'; msg.textContent = '';
+    try{ vibrate([15,40,25]); }catch(e){}
+  });
+  const next = function(){ nfjLeave(d, function(){ nfjFire(o); }); };
+  d.querySelector('.nfj-btn').addEventListener('click', next);
+  d.querySelector('.nfj-skip').addEventListener('click', next);
+}
+/* انفخ ونوّر: نار الرعاة بتكبر بالنفخ في المايك أو بالدوس المطوّل. الصوت مابيتسجلش ومابيترفعش */
+function nfjFire(o){
+  const d = nfjPanel(o, '<div><h3>الدنيا برد على الرعاة 🥶</h3><p class="nff-msg" aria-live="polite">انفخ ونوّر النار علشان تدفّيهم</p></div>'
+    + '<div class="nff-scene"><div class="nff-glow"></div><span class="nff-folk" style="right:0">🐑</span><span class="nff-folk" style="left:0">🧎</span><div class="nff-fire">🔥</div><div class="nff-logs">🪵🪵</div></div>'
+    + '<div class="nff-bar"><i></i></div><button type="button" class="nfj-btn nff-mic">🎙️ شغّل المايك وانفخ</button><button type="button" class="nfj-btn nff-alt">👆 أو دوس مطوّل هنا</button><small style="color:#cfc9ee">الصوت مابيتسجلش ومابيتبعتش لأي مكان</small>'
+    + '<button type="button" class="nfj-skip">تخطّي ⏭</button>');
+  const msg = d.querySelector('.nff-msg'), mic = d.querySelector('.nff-mic'), alt = d.querySelector('.nff-alt');
+  let f = 0, hold = false, an = null, buf = null, stream = null, ac = null, prev = performance.now(), done = false, gone = false;
+  const stopMic = function(){
+    if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
+    if(ac){ try{ ac.close(); }catch(e){} ac = null; } an = null;
+  };
+  const next = function(){ gone = true; stopMic(); nfjLeave(d, function(){ nfjReveal(o); }); };
+  const loop = function(now){
+    if(gone || done || !d.isConnected || o.classList.contains('out')){ stopMic(); return; }
+    const dt = Math.min(.1, Math.max(0, (now-prev)/1000)); prev = now;
+    let blow = hold;
+    if(an){ an.getByteTimeDomainData(buf); let sum = 0; for(let i=0;i<buf.length;i++){ const x = (buf[i]-128)/128; sum += x*x; } if(Math.sqrt(sum/buf.length) > .14) blow = true; }
+    f = Math.max(0, Math.min(1, f + (blow ? dt*.5 : -dt*.06)));
+    d.style.setProperty('--f', f.toFixed(3));
+    if(f>=1){
+      done = true; stopMic(); mic.remove(); alt.remove(); d.querySelector('.nfj-skip').remove();
+      d.querySelector('h3').textContent = 'المكان دفي ونوّر 🔥'; msg.textContent = 'وفجأة… مجد الرب أضاء حول الرعاة ✨';
+      try{ vibrate([15,40,25]); }catch(e){}
+      setTimeout(function(){ if(d.isConnected && !o.classList.contains('out')) next(); }, 2600);
+      return;
+    }
+    requestAnimationFrame(loop);
+  };
+  mic.addEventListener('click', async function(){
+    mic.disabled = true;
+    try{
+      const s = await navigator.mediaDevices.getUserMedia({ audio:{ noiseSuppression:false, echoCancellation:false, autoGainControl:false } });
+      if(gone || done || !d.isConnected || o.classList.contains('out')){ s.getTracks().forEach(function(t){ t.stop(); }); return; }
+      stream = s; ac = new (window.AudioContext || window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume();
+      an = ac.createAnalyser(); an.fftSize = 1024; buf = new Uint8Array(an.fftSize); ac.createMediaStreamSource(s).connect(an);
+      mic.textContent = '🌬️ انفخ دلوقتي في المايك';
+    }catch(e){ stopMic(); mic.remove(); msg.textContent = 'المايك مش متاح، دوس مطوّل على الزرار ونوّر النار'; }
+  });
+  alt.addEventListener('pointerdown', function(e){ hold = true; try{ alt.setPointerCapture(e.pointerId); }catch(err){} });
+  ['pointerup','pointercancel','lostpointercapture','blur','keyup'].forEach(function(n){ alt.addEventListener(n, function(){ hold = false; }); });
+  alt.addEventListener('keydown', function(e){ if(e.key===' '||e.key==='Enter') hold = true; });
+  alt.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  d.querySelector('.nfj-skip').addEventListener('click', next);
+  requestAnimationFrame(loop);
+}
 /* ١) امسح الشباك + ٢) امشي ورا النجمة (على نفس المشهد) */
 function nfjIntro(o){
   const stars = Array.from({length:45},function(){ return '<circle cx="'+(Math.random()*360).toFixed(0)+'" cy="'+(Math.random()*390).toFixed(0)+'" r="'+(.6+Math.random()*1.4).toFixed(1)+'" fill="#fff" opacity=".8"/>'; }).join('');
@@ -13553,12 +13648,7 @@ function nfjIntro(o){
     const a = path.getPointAtLength(at*len); star.setAttribute('transform','translate('+a.x+' '+a.y+')');
     camels.forEach(function(c,i){ const q = path.getPointAtLength(Math.max(0, at-.1*(i+1))*len); c.setAttribute('x', q.x); c.setAttribute('y', q.y+30); c.style.opacity = at>.1*(i+1) ? 1 : 0; });
   };
-  const finish = function(){
-    nfjLeave(d, function(){
-      /* نعيد تشغيل أنيميشن شاشة التهنئة من الأول */
-      const st = o.querySelector('.nfg-stage'); o.insertBefore(st, st.nextSibling); nfjCounters(o);
-    });
-  };
+  const finish = function(){ nfjLeave(d, function(){ nfjLantern(o); }); };
   const move = function(e){
     if(!drag || done) return;
     const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
