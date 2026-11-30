@@ -5494,15 +5494,137 @@ body:has(.snp) .room-chat-launcher:not(.open),body:has(.snp) .att-fab{display:no
   .nfx-scene::before{ content:""; position:absolute; left:6%; right:6%; bottom:-4%; height:78%; border-radius:50% 50% 0 0; background:rgba(244,183,64,.13); border-top:3px solid rgba(244,183,64,.35); }
   .nfx-scene span{ position:absolute; transform:translate(50%,-50%); line-height:1; }
   .nfx-scene em{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-style:normal; font-weight:700; font-size:13px; color:#E3D8C6; }
-  #nf-greet{ position:fixed; inset:0; z-index:130; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(4,3,26,.78); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); animation:vcFade .3s ease both; }
-  .nf-g-card{ width:100%; max-width:380px; text-align:center; direction:rtl; padding:26px 22px 22px; border-radius:24px; color:#FCF9F3; font-family:'Cairo',sans-serif;
-    background:radial-gradient(90% 60% at 50% 0%,rgba(244,183,64,.25),transparent 70%),linear-gradient(160deg,#1a1f5e,#2b1d55); border:1px solid rgba(244,183,64,.4); box-shadow:0 30px 70px -20px rgba(0,0,0,.8); animation:vcPop .6s cubic-bezier(.2,1.25,.3,1) both; }
-  .nf-g-star{ font-size:38px; color:#FFDE94; text-shadow:0 0 24px rgba(244,183,64,.9); }
-  .nf-g-t{ margin-top:4px; font-size:20px; font-weight:900; color:#FFDE94; }
-  .nf-g-h{ margin-top:6px; font-size:16px; font-weight:800; }
-  .nf-g-p{ margin:12px 0 18px; font-size:13.5px; line-height:1.9; font-weight:600; color:rgba(252,249,243,.85); }
-  .nf-g-b{ width:100%; padding:13px; border:0; border-radius:16px; font-family:'Cairo',sans-serif; font-weight:900; font-size:15px; color:#2a1c00; background:linear-gradient(100deg,#FFDE94,#F4B740); cursor:pointer; }
-  @media (prefers-reduced-motion:reduce){ .nf-card,#nf-greet,.nf-g-card{ animation:none !important; } }
+  /* ---------- تهنئة صوم الميلاد: مشهد ليلة بيت لحم ---------- */
+  #nf-greet{ position:fixed; inset:0; z-index:130; overflow:hidden; direction:rtl; color:#FCF9F3; font-family:'Cairo',sans-serif; background:linear-gradient(180deg,#03041a 0%,#0d1145 38%,#35215f 68%,#8a4a63 86%,#d98a52 100%); animation:nfgFade .7s ease both; }
+  #nf-greet.out{ opacity:0; transform:scale(1.06); transition:opacity .55s ease, transform .55s ease; }
+  .nfg-stage{ position:relative; width:100%; max-width:460px; height:100%; margin:0 auto; }
+  .nfg-sky i{ position:absolute; width:var(--z); height:var(--z); border-radius:50%; background:#fff; box-shadow:0 0 6px #fff; animation:nfgTw var(--d) ease-in-out infinite; }
+  .nfg-shoot{ position:absolute; width:90px; height:2px; border-radius:2px; background:linear-gradient(90deg,#fff,transparent); opacity:0; transform:rotate(-24deg); animation:nfgShoot 7s ease-in 2.4s infinite; }
+  .nfg-x{ position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); left:14px; z-index:5; width:38px; height:38px; border-radius:50%; border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.08); color:#fff; font-size:16px; cursor:pointer; }
+  /* النجم: بيدخل في مسار منحني ويستقر فوق المغارة */
+  .nfg-star{ position:absolute; top:13%; left:50%; width:0; height:0; z-index:2; animation:nfgFly 2.2s cubic-bezier(.2,.7,.2,1) both; }
+  .nfg-star b{ position:absolute; left:-60px; top:-60px; width:120px; height:120px; filter:drop-shadow(0 0 14px #ffd978) drop-shadow(0 0 34px rgba(244,183,64,.8)); animation:nfgBeat 2.6s ease-in-out 2.2s infinite; }
+  .nfg-star b svg{ width:100%; height:100%; display:block; }
+  .nfg-rays{ position:absolute; left:-190px; top:-190px; width:380px; height:380px; border-radius:50%; background:repeating-conic-gradient(rgba(255,222,148,.2) 0 5deg,transparent 5deg 22deg); -webkit-mask:radial-gradient(circle,#000 8%,transparent 66%); mask:radial-gradient(circle,#000 8%,transparent 66%); animation:nfgSpin 40s linear infinite, nfgFade 1.2s ease 1.8s both; }
+  .nfg-tail{ position:absolute; right:6px; top:-3px; width:210px; height:6px; border-radius:6px; transform-origin:100% 50%; transform:rotate(24deg); background:linear-gradient(90deg,transparent,rgba(255,226,160,.95)); animation:nfgTail 2.6s ease-out both; }
+  .nfg-beam{ position:absolute; left:50%; top:13%; bottom:9%; width:200px; margin-left:-100px; transform-origin:50% 0; clip-path:polygon(47% 0,53% 0,100% 100%,0 100%); background:linear-gradient(180deg,rgba(255,232,170,.5),rgba(255,210,120,.04)); animation:nfgBeam 1.3s ease 2s both; }
+  .nfg-text{ position:absolute; left:20px; right:20px; top:25%; z-index:3; text-align:center; }
+  .nfg-text > *{ animation:nfgUp .8s cubic-bezier(.2,.9,.25,1) both; }
+  .nfg-kick{ font-size:15px; font-weight:700; color:#cfd3ff; animation-delay:2.1s !important; }
+  .nfg-title{ margin-top:2px; font-size:clamp(34px,10vw,46px); font-weight:900; line-height:1.45; background:linear-gradient(100deg,#f4b740 20%,#fff6d8 40%,#ffde94 52%,#f4b740 75%); background-size:250% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 4px 18px rgba(244,183,64,.35)); animation:nfgUp .9s cubic-bezier(.2,.9,.25,1) 2.35s both, nfgShine 5s linear 3.2s infinite !important; }
+  .nfg-sub{ font-size:19px; font-weight:800; animation-delay:2.65s !important; }
+  .nfg-chips{ display:flex; justify-content:center; gap:10px; margin-top:16px; animation-delay:3s !important; }
+  .nfg-chip{ min-width:104px; padding:8px 12px; border-radius:18px; background:rgba(10,10,48,.5); border:1px solid rgba(255,222,148,.35); }
+  .nfg-chip b{ display:block; font-size:26px; font-weight:900; color:#FFDE94; line-height:1.3; }
+  .nfg-chip span{ font-size:11.5px; font-weight:700; color:#d9d6f5; }
+  .nfg-p{ max-width:320px; margin:14px auto 0; font-size:13.5px; line-height:1.9; font-weight:600; color:rgba(252,249,243,.9); text-shadow:0 2px 8px #05051f; animation-delay:3.3s !important; }
+  .nfg-land{ position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 78px); height:30%; animation:nfgRise 1.5s cubic-bezier(.2,.8,.2,1) .3s both; }
+  .nfg-land svg{ width:100%; height:100%; display:block; }
+  .nfg-land::after{ content:""; position:absolute; left:-50vw; right:-50vw; top:calc(100% - 1px); height:140px; background:#0d0722; }
+  .nfg-win{ animation:nfgWin 3s ease-in-out infinite; }
+  .nfg-glow{ animation:nfgGlow 2.8s ease-in-out infinite; }
+  .nfg-walk{ animation:nfgWalk 16s cubic-bezier(.25,.6,.35,1) 1s both; }
+  .nfg-bob{ animation:nfgBob 1.1s ease-in-out infinite; }
+  /* الشمعة + الزرار */
+  .nfg-go{ position:absolute; left:22px; right:22px; bottom:calc(env(safe-area-inset-bottom,0px) + 20px); z-index:4; display:flex; align-items:center; justify-content:center; gap:14px; padding:10px 16px; border:1px solid rgba(255,222,148,.7); border-radius:999px; font-family:'Cairo',sans-serif; font-weight:900; font-size:17px; color:#2a1c00; background:linear-gradient(100deg,#FFDE94,#F4B740); box-shadow:0 14px 34px -10px rgba(244,183,64,.8); cursor:pointer; animation:nfgUp .8s ease 3.6s both; }
+  .nfg-go::after{ content:""; position:absolute; inset:-5px; border-radius:inherit; border:2px solid rgba(255,222,148,.7); animation:nfgRing 2.2s ease-out 4.4s infinite; opacity:0; pointer-events:none; }
+  .nfg-candle{ position:relative; flex:none; width:12px; height:30px; margin-top:12px; border-radius:3px; background:linear-gradient(90deg,#fff,#d9cdb8); box-shadow:0 0 0 1px rgba(60,40,0,.25); }
+  .nfg-candle::before{ content:""; position:absolute; left:5px; top:-5px; width:2px; height:5px; background:#4a3210; }
+  .nfg-flame{ position:absolute; left:1px; top:-19px; width:10px; height:16px; border-radius:50% 50% 50% 50%/65% 65% 35% 35%; background:radial-gradient(circle at 50% 72%,#fff 0 18%,#ffd54f 40%,#ff7a1a 80%); box-shadow:0 0 14px 5px rgba(255,150,40,.75); transform:scale(0); transform-origin:50% 100%; transition:transform .35s cubic-bezier(.2,1.7,.4,1); }
+  #nf-greet.lit .nfg-flame{ transform:scale(1.25); animation:nfgFlick .22s ease-in-out infinite alternate; }
+  .nfg-flash{ position:absolute; inset:0; z-index:6; pointer-events:none; opacity:0; background:radial-gradient(circle at 50% 92%,#fff6d0 0%,rgba(255,196,90,.75) 30%,transparent 70%); }
+  #nf-greet.lit .nfg-flash{ animation:nfgFlash 1.2s ease .25s both; }
+  .nfg-spark{ position:absolute; bottom:60px; left:50%; z-index:7; font-size:var(--s); color:#FFE7A8; pointer-events:none; text-shadow:0 0 8px #ffbf3f; animation:nfgSpark 1.15s cubic-bezier(.15,.7,.3,1) both; }
+  .nf-head[data-nf]{ cursor:pointer; }
+  #nf-greet{ --px:0; --py:0; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:none; }
+  .nfg-sky{ position:absolute; inset:0; translate:calc(var(--px)*-8px) calc(var(--py)*-8px); transition:translate .25s ease-out; }
+  .nfg-star{ translate:calc(var(--px)*14px) calc(var(--py)*10px); transition:translate .25s ease-out; }
+  .nfg-land{ translate:calc(var(--px)*-14px) 0; transition:translate .25s ease-out; }
+  .nfg-moon{ position:absolute; top:7%; right:9%; width:42px; height:42px; border-radius:50%; box-shadow:-11px 7px 0 0 #ffeebd; transform:rotate(-12deg); filter:drop-shadow(0 0 10px rgba(255,232,170,.7)); }
+  .nfg-verse{ position:relative; max-width:340px; margin:16px auto 0; padding:12px 16px 9px; border-radius:20px; background:linear-gradient(160deg,rgba(18,16,64,.78),rgba(52,28,82,.66)); border:1px solid rgba(255,222,148,.45); box-shadow:0 14px 30px -16px #000; animation-delay:3.3s !important; }
+  .nfg-verse small:first-child{ display:block; font-size:11px; font-weight:800; color:#FFDE94; }
+  .nfg-verse p{ margin:3px 0; font:700 17px/2 'Amiri','Cairo',serif; }
+  .nfg-verse p span{ display:inline-block; animation:nfgWord .7s ease both; }
+  .nfg-verse small:last-child{ display:block; font-size:11px; font-weight:700; color:#cfc9ee; }
+  /* طريق الـ٤٣ نور */
+  .nfg-lamp{ fill:#6d5a86; opacity:.75; }
+  .nfg-lamp.on{ fill:#ffd978; opacity:1; filter:drop-shadow(0 0 3px #ffb02e); animation:nfgLamp .5s cubic-bezier(.2,1.8,.4,1) both; transform-box:fill-box; transform-origin:center; }
+  .nfg-lamp.now{ fill:#fff; filter:drop-shadow(0 0 6px #ffd24f); animation:nfgNow 1.3s ease-in-out infinite; }
+  #nf-greet.lit .nfg-lamp{ fill:#ffe49a; opacity:1; filter:drop-shadow(0 0 4px #ffb02e); animation:nfgLamp .45s ease both; animation-delay:calc(var(--i)*28ms); }
+  /* دوس مطوّل */
+  .nfg-go{ --h:0; touch-action:none; }
+  .nfg-go .nfg-fill{ position:absolute; inset:0; border-radius:inherit; overflow:hidden; pointer-events:none; }
+  .nfg-go .nfg-fill::before{ content:""; position:absolute; top:0; bottom:0; right:0; width:calc(var(--h)*100%); background:linear-gradient(90deg,#ff8a1f,#ffb53d); opacity:.65; }
+  .nfg-go-t{ position:relative; }
+  .nfg-go .nfg-candle{ z-index:1; }
+  .nfg-go.holding{ scale:.97; }
+  .nfg-go .nfg-flame{ transform:scale(calc(var(--h)*1.1)); transition:none; }
+  .nfg-dim{ position:absolute; inset:0; pointer-events:none; background:#000; opacity:0; }
+  .nfg-halo{ position:absolute; inset:0; z-index:1; pointer-events:none; background:radial-gradient(circle at 50% 78%,rgba(255,190,80,.55),transparent 55%); opacity:var(--glow,0); }
+  .nfg-wave{ position:absolute; left:50%; top:13%; z-index:2; width:60px; height:60px; margin:-30px; border-radius:50%; border:2px solid #ffe7a8; opacity:0; pointer-events:none; }
+  #nf-greet.lit .nfg-wave{ animation:nfgWave 1.5s ease-out both; }
+  #nf-greet.lit .nfg-star b{ scale:1.5; transition:scale .5s cubic-bezier(.2,1.8,.4,1); }
+  .nfg-angel{ position:absolute; z-index:5; bottom:17%; width:74px; opacity:0; pointer-events:none; }
+  .nfg-angel.r{ right:2%; } .nfg-angel.l{ left:2%; }
+  #nf-greet.lit .nfg-angel{ animation:nfgAngel 2.6s cubic-bezier(.2,.8,.2,1) .35s both; }
+  .nfg-touch{ position:absolute; z-index:6; font-size:20px; color:#fff3c4; pointer-events:none; text-shadow:0 0 10px #ffcf5c; animation:nfgTouch 1.1s ease-out both; }
+  @keyframes nfgWord{ from{ opacity:0; transform:translateY(8px); filter:blur(5px); } }
+  @keyframes nfgLamp{ from{ transform:scale(0); } 60%{ transform:scale(1.7); } }
+  @keyframes nfgNow{ 50%{ transform:scale(1.6); } }
+  @keyframes nfgWave{ 0%{ opacity:1; transform:scale(.3); } 100%{ opacity:0; transform:scale(14); } }
+  @keyframes nfgAngel{ 0%{ opacity:0; transform:translateY(90px) scale(.5); } 35%{ opacity:1; } 100%{ opacity:1; transform:translateY(-60px) scale(1); } }
+  @keyframes nfgTouch{ 0%{ opacity:0; transform:scale(0) rotate(0); } 30%{ opacity:1; transform:scale(1.4) rotate(60deg); } 100%{ opacity:0; transform:translateY(-34px) scale(.5) rotate(160deg); } }
+  @media (max-height:700px){ .nfg-verse{ margin-top:8px; padding:7px 12px 5px; } .nfg-verse p{ font-size:14.5px; line-height:1.8; } .nfg-chip b{ font-size:20px; } .nfg-chip{ padding:4px 10px; } .nfg-sub{ font-size:16px; } .nfg-title{ font-size:30px; } .nfg-moon{ display:none; } }
+  @media (max-height:700px){ .nfg-star{ top:11%; } .nfg-beam{ top:11%; } .nfg-text{ top:19%; } .nfg-p{ margin-top:10px; font-size:12.5px; line-height:1.7; } .nfg-chips{ margin-top:10px; } .nfg-land{ height:26%; } }
+  @keyframes nfgFade{ from{ opacity:0; } }
+  @keyframes nfgTw{ 50%{ opacity:.15; transform:scale(.6); } }
+  @keyframes nfgShoot{ 0%{ opacity:0; translate:0 0; } 3%{ opacity:1; } 13%,100%{ opacity:0; translate:-220px 100px; } }
+  @keyframes nfgFly{ 0%{ transform:translate(62vw,24vh) scale(.25); } 55%{ transform:translate(18vw,-6vh) scale(.8); } 100%{ transform:translate(0,0) scale(1); } }
+  @keyframes nfgTail{ 0%,60%{ opacity:1; } 100%{ opacity:0; width:20px; } }
+  @keyframes nfgBeat{ 50%{ transform:scale(1.12) rotate(4deg); } }
+  @keyframes nfgSpin{ to{ transform:rotate(360deg); } }
+  @keyframes nfgBeam{ from{ opacity:0; transform:scaleY(0); } }
+  @keyframes nfgUp{ from{ opacity:0; transform:translateY(22px) scale(.96); } }
+  @keyframes nfgShine{ from{ background-position:100% 0; } to{ background-position:-150% 0; } }
+  @keyframes nfgRise{ from{ transform:translateY(60%); opacity:0; } }
+  @keyframes nfgWin{ 50%{ opacity:.35; } }
+  @keyframes nfgGlow{ 50%{ opacity:.55; } }
+  @keyframes nfgWalk{ from{ transform:translateX(150px); } to{ transform:translateX(0); } }
+  @keyframes nfgBob{ 50%{ transform:translateY(-1.6px); } }
+  @keyframes nfgRing{ 0%{ opacity:.9; transform:scale(1); } 100%{ opacity:0; transform:scale(1.07,1.35); } }
+  @keyframes nfgFlick{ to{ transform:scale(1.1,1.4) rotate(3deg); } }
+  @keyframes nfgFlash{ 35%{ opacity:1; } 100%{ opacity:0; } }
+  @keyframes nfgSpark{ from{ opacity:1; transform:translate(0,0) scale(.4); } to{ opacity:0; transform:translate(var(--x),var(--y)) scale(1.2) rotate(180deg); } }
+  /* ---------- رحلة التهنئة: شبورة + النجمة + شموع المغارة + الهدية + الأجراس ---------- */
+  .nfj{ position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:64px 20px 28px; box-sizing:border-box; text-align:center; background:linear-gradient(180deg,#03041a,#161252 55%,#4a2a63); transition:opacity .6s ease; }
+  .nfj.go{ opacity:0; pointer-events:none; }
+  .nfj h3{ margin:0; font-size:22px; font-weight:900; color:#FFDE94; line-height:1.7; }
+  .nfj p{ margin:0; font-size:14px; font-weight:700; line-height:1.9; color:#e6e3ff; }
+  .nfj .nfg-x{ z-index:9; }
+  .nfj-btn{ flex:none; min-width:200px; padding:12px 22px; border:0; border-radius:999px; font-family:'Cairo',sans-serif; font-weight:900; font-size:15px; color:#2a1c00; background:linear-gradient(100deg,#FFDE94,#F4B740); cursor:pointer; }
+  .nfj-skip{ position:absolute; top:calc(env(safe-area-inset-top,0px) + 14px); right:14px; z-index:9; padding:7px 14px; border-radius:999px; border:1px solid rgba(255,255,255,.3); background:rgba(0,0,0,.35); color:#fff; font-family:'Cairo',sans-serif; font-weight:700; font-size:12px; cursor:pointer; }
+  .nfj-map{ position:relative; flex:1; width:100%; max-width:420px; min-height:0; }
+  .nfj-map svg{ width:100%; height:100%; display:block; touch-action:none; overflow:visible; }
+  .nfj-fog{ position:absolute; inset:0; width:100%; height:100%; z-index:5; touch-action:none; cursor:grab; transition:opacity .8s ease; }
+  .nfj-fogt{ position:absolute; left:20px; right:20px; top:42%; z-index:6; pointer-events:none; color:#14204a; font-weight:900; font-size:21px; line-height:1.9; }
+  .nfj-candles{ display:flex; flex-wrap:wrap; justify-content:center; align-content:flex-end; gap:8px 10px; max-width:340px; min-height:120px; padding:26px 14px 14px; border-radius:150px 150px 18px 18px; background:radial-gradient(circle at 50% 80%,rgba(255,180,70,.4),rgba(20,10,40,.75)); border:1px solid rgba(255,222,148,.35); }
+  .nfj-c{ position:relative; width:7px; height:20px; margin-top:12px; border-radius:2px; background:#efe3cc; }
+  .nfj-c::before{ content:""; position:absolute; left:0; top:-12px; width:7px; height:11px; border-radius:50% 50% 50% 50%/65% 65% 35% 35%; background:radial-gradient(circle at 50% 72%,#fff 0 18%,#ffd54f 42%,#ff7a1a 80%); box-shadow:0 0 10px 3px rgba(255,150,40,.6); animation:nfgFlick .3s ease-in-out infinite alternate; }
+  .nfj-c.me{ height:30px; width:10px; background:#FFDE94; } .nfj-c.me::before{ left:0; width:10px; height:15px; top:-16px; }
+  .nfj-gift{ border:0; background:none; font-size:112px; line-height:1.2; cursor:pointer; filter:drop-shadow(0 0 24px #ffcf5c); animation:nfjDrop 1.4s cubic-bezier(.3,1.5,.5,1) both; }
+  .nfj-promise{ max-width:340px; padding:18px 16px 12px; border-radius:22px; border:1px solid rgba(255,222,148,.6); background:rgba(20,14,64,.8); animation:nfgUp .8s ease both; }
+  .nfj-promise q{ display:block; font:700 20px/2 'Amiri','Cairo',serif; } .nfj-promise small{ color:#cfc9ee; font-weight:700; }
+  .nfj-bells{ display:flex; gap:18px; direction:rtl; }
+  .nfj-bell{ width:82px; padding:10px 0; border-radius:22px; border:1px solid rgba(255,222,148,.45); background:rgba(255,255,255,.07); font-size:44px; color:#FFDE94; font-family:'Cairo',sans-serif; cursor:pointer; }
+  .nfj-bell b{ display:block; font-size:17px; }
+  .nfj-bell.on{ background:rgba(244,183,64,.35); box-shadow:0 0 24px rgba(255,200,90,.8); }
+  .nfj-bell.ring{ animation:nfjRing .7s ease; } .nfj-bells.bad{ animation:nfjBad .4s ease; }
+  .nfj-angels{ display:flex; justify-content:center; gap:18px; min-height:80px; }
+  .nfj-angels > div{ width:74px; animation:nfgUp 1s ease both; }
+  @keyframes nfjDrop{ from{ transform:translateY(-60vh) rotate(-25deg) scale(.3); } }
+  @keyframes nfjRing{ 20%{ transform:rotate(18deg); } 45%{ transform:rotate(-14deg); } 70%{ transform:rotate(8deg); } }
+  @keyframes nfjBad{ 25%{ translate:9px 0; } 75%{ translate:-9px 0; } }
+  @media (prefers-reduced-motion:reduce){ .nf-card,#nf-greet,#nf-greet *,#nf-greet *::after{ animation:none !important; } }
 
   /* ---------- مركز الألعاب ---------- */
   .gx-hero{ position:relative; overflow:hidden; isolation:isolate; margin-bottom:12px; padding:22px 18px 16px; border-radius:20px; text-align:center; color:#FCF9F3;
@@ -13125,11 +13247,12 @@ function nfCardHtml(pid){
     const v = NF_VERSES[S.day-1] || NF_VERSES[NF_VERSES.length-1], pct = Math.min(100, Math.round(S.day*100/S.total));
     if(S.day<=S.total && nf.greeted !== S.sy) nfGreetOnce(pid, S);
     return `<div class="nf-card">
-      <div class="nf-top"><span class="nf-head">🕯️ صوم الميلاد المجيد</span><span class="nf-day">${S.day>S.total?'أيام العيد 🎄':'اليوم '+nfAr(S.day)+' من '+nfAr(S.total)}</span></div>
+      <div class="nf-top"><span class="nf-head" data-nf="greet" role="button" tabindex="0">🕯️ صوم الميلاد المجيد ✨</span><span class="nf-day">${S.day>S.total?'أيام العيد 🎄':'اليوم '+nfAr(S.day)+' من '+nfAr(S.total)}</span></div>
       ${S.left>0?`<div class="nf-count"><b>${nfAr(S.left)}</b><span>${S.left===1?'يوم واحد':'يوم'} على العيد</span></div>`:'<div class="nf-count"><span>كل سنة وإنتم طيبين 🎄</span></div>'}
       <div class="nf-bar"><i style="width:${pct}%"></i></div>
       <div class="nf-verse">«${escapeHtml(v[0])}»<small>${escapeHtml(v[1])}</small></div>
       <div style="padding:8px 14px 0;display:flex"><button type="button" class="nf-btn pri" data-nfx="open">🌌 رحلة النجم</button></div>
+      <div style="padding:8px 14px 0;display:flex"><button type="button" class="nf-btn pri" data-nf="greet">🎉 تهنئة العيد</button></div>
       <div class="nf-acts" style="padding-bottom:12px">
         <button type="button" class="nf-btn" data-nf="events">📖 أحداث الصوم</button>
         <button type="button" class="nf-btn" data-nf="card">🎄 كارت الآية</button>
@@ -13359,18 +13482,263 @@ function nfOpenPage(){
     if(!w) nfShowEvents();
   }catch(e){ nfShowEvents(); }
 }
+/* رسمة الأرض: تلال + بيت لحم + المغارة والمذود + قافلة المجوس */
+/* نقط على طريق متعرّج (منحنى بيزيه) من أول الرحلة لحد باب المغارة */
+function nfgLamps(S){
+  const P = [[22,232],[190,214],[20,190],[196,180]], n = S.total, day = Math.max(0, Math.min(n, S.day));
+  let h = '';
+  for(let i=0;i<n;i++){
+    const t = i/(n-1), u = 1-t, at = function(k){ return u*u*u*P[0][k]+3*u*u*t*P[1][k]+3*u*t*t*P[2][k]+t*t*t*P[3][k]; };
+    const cls = i+1<day ? ' on' : (i+1===day ? ' now' : '');
+    h += '<circle class="nfg-lamp'+cls+'" cx="'+at(0).toFixed(1)+'" cy="'+at(1).toFixed(1)+'" r="'+(3.1-t*1.4).toFixed(2)+'" style="--i:'+i+(cls===' on'?';animation-delay:'+(3.2+i*.13).toFixed(2)+'s':'')+'"/>';
+  }
+  return h;
+}
+function nfgLandSvg(S){
+  const house = function(x,y,w,h,dome){ return '<path d="M'+x+' '+(y+h)+'V'+y+(dome?'q'+(w/2)+' '+(-w*.55)+' '+w+' 0':'h'+w)+'V'+(y+h)+'z"/>'; };
+  const win = function(x,y,d){ return '<rect class="nfg-win" style="animation-delay:-'+d+'s" x="'+x+'" y="'+y+'" width="4" height="6" rx="2" fill="#ffd978"/>'; };
+  const camel = function(x,s,d){ return '<g transform="translate('+x+' 150) scale('+s+')"><g class="nfg-bob" style="animation-delay:-'+d+'s" fill="#0c0620">'
+    +'<path d="M6 22C8 15 13 15 16 18C19 7 28 7 31 18C34 17 37 18 39 22L38 30H8Z"/><path d="M9 23C4 21 3 15 3 9L-4 8Q-6 4 -1 3L6 3Q9 5 8 9C8 15 9 18 13 19Z"/>'
+    +'<path d="M10 28L8 46H11L14 29ZM17 29L19 46H22L21 29ZM29 29L27 46H30L33 29ZM35 28L38 46H41L39 27Z"/><circle cx="23" cy="2" r="3.4"/><path d="M19 13L23 5L27 13Z"/></g></g>'; };
+  return '<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'
+    +'<defs><radialGradient id="nfgDawn"><stop offset="0" stop-color="#e08a63" stop-opacity=".75"/><stop offset="1" stop-color="#e08a63" stop-opacity="0"/></radialGradient><radialGradient id="nfgCave"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#ffb84d" stop-opacity=".85"/><stop offset="1" stop-color="#ff9a2e" stop-opacity="0"/></radialGradient></defs>'
+    +'<path d="M0 92Q70 56 140 84T280 78T400 70V240H0Z" fill="#35205a"/>'
+    +'<g fill="#241544">'+house(14,70,26,34)+house(40,60,22,44,1)+house(62,76,30,28)+house(300,64,26,36)+house(326,50,20,50,1)+house(346,68,34,32)+'</g>'
+    +win(22,80,0)+win(49,70,1.2)+win(74,84,2)+win(310,74,.6)+win(334,62,1.8)+win(362,78,2.4)
+    +'<path d="M0 118Q90 94 170 112T400 108V240H0Z" fill="#1f113c"/>'
+    +'<ellipse cx="335" cy="172" rx="100" ry="34" fill="url(#nfgDawn)"/>'
+    +'<path d="M122 178Q128 92 200 88Q272 92 278 178Z" fill="#2c1938"/>'
+    +'<path d="M152 178Q154 118 200 116Q246 118 248 178Z" fill="#6b3a1e"/>'
+    +'<ellipse class="nfg-glow" cx="200" cy="160" rx="66" ry="52" fill="url(#nfgCave)"/>'
+    +'<g fill="#2a1408"><circle cx="176" cy="140" r="7"/><path d="M164 176Q164 148 177 148Q190 152 189 176Z"/><circle cx="226" cy="136" r="7"/><path d="M214 176Q215 146 227 144Q240 148 240 176Z"/><path d="M239 122V176" stroke="#2a1408" stroke-width="2.5"/>'
+    +'<path d="M186 164H214L209 173H191Z"/><path d="M191 172L186 181M209 172L214 181" stroke="#2a1408" stroke-width="2.5"/></g>'
+    +'<ellipse cx="200" cy="162" rx="9" ry="4.5" fill="#fff8e0"/><circle class="nfg-glow" cx="193" cy="160" r="4" fill="#fffbe8"/>'
+    +'<g class="nfg-walk">'+camel(292,.95,0)+camel(330,.82,.4)+camel(364,.72,.8)+'</g>'
+    +'<path d="M0 180Q110 168 200 182T400 184V240H0Z" fill="#0d0722"/>' + nfgLamps(S) + '</svg>';
+}
+/* ---------- رحلة التهنئة: امسح الشباك ← امشي ورا النجمة ← (الشاشة والشمعة) ← شموع المغارة ← الهدية ← الأجراس ---------- */
+function nfjPanel(o, html){
+  const d = document.createElement('div'); d.className = 'nfj';
+  d.innerHTML = html + '<button type="button" class="nfg-x" data-nf="greet-close" aria-label="إغلاق">✕</button>';
+  o.appendChild(d); return d;
+}
+function nfjLeave(d, next){
+  if(d.dataset.left) return; d.dataset.left = '1';
+  if(next) next();
+  d.classList.add('go'); setTimeout(function(){ d.remove(); }, 650);
+}
+function nfjCounters(o){
+  if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  o.querySelectorAll('[data-to]').forEach(function(el){
+    const to = +el.dataset.to; el.textContent = nfAr(0);
+    setTimeout(function(){ const t0 = performance.now(); (function step(n){ const k = Math.max(0, Math.min(1,(n-t0)/1100)); el.textContent = nfAr(Math.round(to*(1-Math.pow(1-k,3)))); if(k<1 && el.isConnected) requestAnimationFrame(step); })(t0); }, 3100);
+  });
+}
+/* ١) امسح الشباك + ٢) امشي ورا النجمة (على نفس المشهد) */
+function nfjIntro(o){
+  const stars = Array.from({length:45},function(){ return '<circle cx="'+(Math.random()*360).toFixed(0)+'" cy="'+(Math.random()*390).toFixed(0)+'" r="'+(.6+Math.random()*1.4).toFixed(1)+'" fill="#fff" opacity=".8"/>'; }).join('');
+  const d = nfjPanel(o, '<div><h3>امشي ورا النجمة ⭐</h3><p>اسحب النجمة بصباعك على الطريق لحد المغارة</p></div>'
+    + '<div class="nfj-map"><svg viewBox="0 0 360 520" direction="ltr">'+stars
+    + '<path d="M0 420Q90 385 180 420T360 410V520H0Z" fill="#1c1040"/>'
+    + '<path d="M22 478Q30 388 82 386Q134 388 142 478Z" fill="#2d1a45"/><path class="nfj-glow" d="M48 478Q52 420 82 418Q112 420 116 478Z" fill="#ffb53d" opacity=".25"/><text x="82" y="466" font-size="30" text-anchor="middle">👶</text>'
+    + '<path class="nfj-path" d="M310 60C150 80 90 170 210 235S300 345 82 395" fill="none" stroke="#ffde94" stroke-width="3" stroke-dasharray="2 11" stroke-linecap="round" opacity=".7"/>'
+    + '<text class="nfj-m" font-size="30" text-anchor="middle">🐪</text><text class="nfj-m" font-size="27" text-anchor="middle">🐪</text><text class="nfj-m" font-size="24" text-anchor="middle">🐪</text>'
+    + '<g class="nfj-st" style="cursor:grab"><circle r="34" fill="#ffde94" opacity=".18"/><path d="M0 -30C2 -9 4 -5 21 0C4 5 2 9 0 30C-2 9 -4 5 -21 0C-4 -5 -2 -9 0 -30Z" fill="#fff1c9"/></g></svg></div>'
+    + '<button type="button" class="nfj-skip">تخطّي ⏭</button>'
+    + '<canvas class="nfj-fog"></canvas><div class="nfj-fogt">❄️ الشباك عليه شبورة<br>امسحه بصباعك</div>');
+  const svg = d.querySelector('svg'), path = d.querySelector('.nfj-path'), star = d.querySelector('.nfj-st'), camels = d.querySelectorAll('.nfj-m');
+  const len = path.getTotalLength();
+  let at = 0, drag = false, done = false;
+  const place = function(){
+    const a = path.getPointAtLength(at*len); star.setAttribute('transform','translate('+a.x+' '+a.y+')');
+    camels.forEach(function(c,i){ const q = path.getPointAtLength(Math.max(0, at-.1*(i+1))*len); c.setAttribute('x', q.x); c.setAttribute('y', q.y+30); c.style.opacity = at>.1*(i+1) ? 1 : 0; });
+  };
+  const finish = function(){
+    nfjLeave(d, function(){
+      /* نعيد تشغيل أنيميشن شاشة التهنئة من الأول */
+      const st = o.querySelector('.nfg-stage'); o.insertBefore(st, st.nextSibling); nfjCounters(o);
+    });
+  };
+  const move = function(e){
+    if(!drag || done) return;
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+    let best = at, bd = 70;
+    for(let t=at; t<=Math.min(1, at+.14); t+=.005){ const a = path.getPointAtLength(t*len), dist = Math.hypot(a.x-q.x, a.y-q.y); if(dist<bd){ bd = dist; best = t; } }
+    at = best; place();
+    if(at>=.97){ done = true; at = 1; place(); d.querySelector('.nfj-glow').setAttribute('opacity','.95'); d.querySelector('h3').textContent = 'وصلتوا للمغارة ✨'; try{ vibrate([12,40,20]); }catch(err){} setTimeout(finish, 1300); }
+  };
+  svg.addEventListener('pointerdown', function(e){ drag = true; try{ svg.setPointerCapture(e.pointerId); }catch(err){} move(e); });
+  svg.addEventListener('pointermove', move);
+  ['pointerup','pointercancel'].forEach(function(n){ svg.addEventListener(n, function(){ drag = false; }); });
+  d.querySelector('.nfj-skip').addEventListener('click', finish);
+  place();
+  /* الشبورة */
+  const cv = d.querySelector('.nfj-fog'), tx = d.querySelector('.nfj-fogt'), g = cv.getContext('2d');
+  const W = cv.width = Math.max(1, cv.offsetWidth), H = cv.height = Math.max(1, cv.offsetHeight);
+  const grad = g.createLinearGradient(0,0,W,H); grad.addColorStop(0,'rgba(214,228,246,.97)'); grad.addColorStop(1,'rgba(160,180,216,.97)');
+  g.fillStyle = grad; g.fillRect(0,0,W,H);
+  for(let i=0;i<260;i++){ g.fillStyle = 'rgba(255,255,255,'+(Math.random()*.35).toFixed(2)+')'; g.beginPath(); g.arc(Math.random()*W, Math.random()*H, 1+Math.random()*5, 0, 7); g.fill(); }
+  const cells = new Set(), COLS = 8, ROWS = 14; let wiping = false, last = null, cleared = false;
+  const wipe = function(e){
+    if(!wiping || cleared) return;
+    const r = cv.getBoundingClientRect(), x = (e.clientX-r.left)*W/r.width, y = (e.clientY-r.top)*H/r.height, a = last || {x:x, y:y};
+    g.globalCompositeOperation = 'destination-out'; g.strokeStyle = '#000'; g.lineWidth = 78; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(x+.1,y); g.stroke();
+    for(let i=0;i<=6;i++){ const cx = a.x+(x-a.x)*i/6, cy = a.y+(y-a.y)*i/6; cells.add(Math.floor(cx/W*COLS)+'_'+Math.floor(cy/H*ROWS)); }
+    last = {x:x, y:y}; tx.style.display = 'none';
+    if(cells.size >= COLS*ROWS*.45){ cleared = true; cv.style.opacity = 0; cv.style.pointerEvents = 'none'; setTimeout(function(){ cv.remove(); tx.remove(); }, 850); }
+  };
+  cv.addEventListener('pointerdown', function(e){ wiping = true; last = null; try{ cv.setPointerCapture(e.pointerId); }catch(err){} wipe(e); });
+  cv.addEventListener('pointermove', wipe);
+  ['pointerup','pointercancel'].forEach(function(n){ cv.addEventListener(n, function(){ wiping = false; }); });
+}
+/* ٣) شموع المغارة: عدّاد مشترك على Firebase (مشترك = شمعة واحدة في الموسم) */
+async function nfjAddCandle(pid, sy){
+  const key = 'glavera-nf-candles-'+sy;
+  const parse = function(x){ try{ return (typeof x==='string' ? JSON.parse(x) : x) || {}; }catch(e){ return {}; } };
+  try{
+    if(!window.storage || !pid) return null;
+    const res = await window.storage.update(key, function(cur){ const all = parse(cur); if(!all[pid]) all[pid] = Date.now(); return JSON.stringify(all); }, true, 6000);
+    return res ? Object.keys(parse(res.value)).length : null;
+  }catch(e){ return null; }
+}
+function nfjCandles(o, S, count){
+  const d = nfjPanel(o, '<h3>نوّرت المغارة 🕯️</h3><div class="nfj-candles"></div><p class="nfj-n" aria-live="polite">بنضيف شمعتك…</p><button type="button" class="nfj-btn">🎁 النجمة بعتتلك هدية</button>');
+  const box = d.querySelector('.nfj-candles'), n = d.querySelector('.nfj-n');
+  box.innerHTML = '<i class="nfj-c me" title="شمعتك"></i>';
+  count.then(function(c){
+    if(!c){ n.textContent = 'شمعتك نوّرت 🙏'; return; }  /* من غير نت أو من غير تسجيل دخول: مانعرضش رقم */
+    box.insertAdjacentHTML('afterbegin', '<i class="nfj-c"></i>'.repeat(Math.min(c-1, 59)));
+    n.textContent = c===1 ? 'شمعتك أول شمعة في المغارة ✨' : 'في المغارة دلوقتي '+nfAr(c)+' شمعة، وشمعتك الكبيرة منهم ✨';
+  });
+  d.querySelector('.nfj-btn').addEventListener('click', function(){ nfjLeave(d, function(){ nfjGift(o, S); }); });
+}
+/* ٤) هدية من السما: وعد لكل مشترك، بيتغيّر كل يوم */
+const NFJ_PROMISES = ['مزمور ٢٣ : ١','فيلبي ٤ : ١٣','متى ١١ : ٢٨','يوحنا ١٤ : ٢٧','لوقا ١ : ٣٧','يعقوب ٤ : ٨','يوحنا ٨ : ١٢','يوحنا ٣ : ١٦'];
+function nfjGift(o, S){
+  const key = String(state.pid||'')+'|'+nfDK(S.today);
+  let h = 0; for(let i=0;i<key.length;i++) h = (h*31 + key.charCodeAt(i)) >>> 0;
+  const ref = NFJ_PROMISES[h % NFJ_PROMISES.length], v = NF_VERSES.find(function(x){ return x[1]===ref; }) || NF_VERSES[0];
+  const d = nfjPanel(o, '<h3>هدية من السما ✨</h3><button type="button" class="nfj-gift" aria-label="افتح الهدية">🎁</button><p>دوس على الصندوق وافتحه</p>');
+  d.querySelector('.nfj-gift').addEventListener('click', function(){
+    try{ vibrate([15,30,20]); }catch(e){}
+    this.remove(); d.querySelector('p').remove();
+    d.querySelector('h3').textContent = 'وعد ليك النهارده 💛';
+    d.querySelector('h3').insertAdjacentHTML('afterend', '<div class="nfj-promise"><q>'+escapeHtml(v[0])+'</q><small>'+escapeHtml(v[1])+'</small></div><button type="button" class="nfj-btn">🔔 دق أجراس العيد</button>');
+    d.querySelector('.nfj-btn').addEventListener('click', function(){ nfjLeave(d, function(){ nfjBells(o); }); });
+  });
+}
+/* ٥) أجراس العيد: بالترتيب ١ ← ٢ ← ٣ */
+function nfjBells(o){
+  const d = nfjPanel(o, '<div class="nfj-angels"></div><h3>دق أجراس العيد 🔔</h3><p class="nfj-msg" aria-live="polite">دوس على الأجراس بالترتيب</p><div class="nfj-bells">'
+    + [2,1,3].map(function(i){ return '<button type="button" class="nfj-bell" data-b="'+i+'">🔔<b>'+nfAr(i)+'</b></button>'; }).join('') + '</div>');
+  let ac = null, next = 1;
+  const tone = function(f, when, dur){
+    try{
+      const C = window.AudioContext || window.webkitAudioContext; if(!C) return;
+      ac = ac || new C(); if(ac.state==='suspended') ac.resume();
+      [[1,.22],[2.01,.07],[3.02,.03]].forEach(function(p){
+        const os = ac.createOscillator(), gn = ac.createGain(), t = ac.currentTime+(when||0);
+        os.frequency.value = f*p[0]; gn.gain.setValueAtTime(.0001,t); gn.gain.exponentialRampToValueAtTime(p[1],t+.01); gn.gain.exponentialRampToValueAtTime(.0001,t+(dur||1.1));
+        os.connect(gn); gn.connect(ac.destination); os.start(t); os.stop(t+(dur||1.1)+.05);
+      });
+    }catch(e){}
+  };
+  const bells = d.querySelector('.nfj-bells');
+  bells.addEventListener('click', function(e){
+    const b = e.target.closest('.nfj-bell'); if(!b || next>3) return;
+    const i = +b.dataset.b;
+    b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring');
+    tone([523.25,659.25,783.99][i-1]); try{ vibrate(15); }catch(err){}
+    if(i!==next){ next = 1; bells.querySelectorAll('.nfj-bell').forEach(function(x){ x.classList.remove('on'); }); bells.classList.remove('bad'); void bells.offsetWidth; bells.classList.add('bad'); d.querySelector('.nfj-msg').textContent = 'ابدأ تاني من الجرس رقم ١'; return; }
+    b.classList.add('on'); next++;
+    if(next>3){
+      [783.99,659.25,783.99,1046.5,987.77,783.99,1046.5].forEach(function(f,k){ tone(f, .7+k*.26, k===6?2:.8); });
+      d.querySelector('.nfj-angels').innerHTML = '<div>'+nfArt('@angel',74)+'</div><div>'+nfArt('@angel',74)+'</div><div>'+nfArt('@angel',74)+'</div>';
+      d.querySelector('h3').textContent = 'كل سنة وإنتم طيبين 🎄';
+      const gl = NF_VERSES.find(function(x){ return x[1]==='لوقا ٢ : ١٤'; });
+      d.querySelector('.nfj-msg').innerHTML = '«'+escapeHtml(gl[0])+'»<br><small>'+escapeHtml(gl[1])+'</small>';
+      bells.insertAdjacentHTML('afterend', '<button type="button" class="nfj-btn" data-nf="greet-close">خلّصنا الرحلة 🙏</button>');
+    }
+  });
+}
 function nfShowGreeting(S){
   if(document.getElementById('nf-greet')) return;
-  const o = document.createElement('div'); o.id = 'nf-greet';
-  o.innerHTML = `<div class="nf-g-card" role="dialog" aria-modal="true">
-    <div class="nf-g-star">✦</div>
-    <div class="nf-g-t">كل سنة وإنتم طيبين 🕯️</div>
-    <div class="nf-g-h">بدأ صوم الميلاد المجيد</div>
-    <div class="nf-g-p">${nfAr(S.total)} يوم نصوم فيهم ونصلّي ونستعد لاستقبال المولود في بيت لحم. كل يوم فيه آية جديدة كل يوم، وفوازير الميلاد مستنياك في الألعاب.</div>
-    <button type="button" class="nf-g-b" data-nf="greet-close">يلا نبدأ الرحلة 🙏</button>
-  </div>`;
+  S = S || nfSeason();
+  const me = state.pid ? PARTICIPANTS.find(function(x){ return x.id===state.pid; }) : null;
+  const nm = me ? String(me.name||'').trim().split(/\s+/)[0] : '';
+  const v = NF_VERSES[Math.max(0, S.day-1)] || NF_VERSES[NF_VERSES.length-1];
+  const words = String(v[0]).split(' ').map(function(w,i){ return '<span style="animation-delay:'+(3.5+i*.14).toFixed(2)+'s">'+escapeHtml(w)+'</span>'; }).join(' ');
+  const first = S.day<=1, stars = Array.from({length:70},function(){ const r = Math.random; return '<i style="left:'+(r()*100).toFixed(1)+'%;top:'+(r()*64).toFixed(1)+'%;--z:'+(1+r()*2).toFixed(1)+'px;--d:'+(1.6+r()*3).toFixed(1)+'s;animation-delay:-'+(r()*4).toFixed(1)+'s"></i>'; }).join('');
+  const chips = (S.day>=1 && S.day<=S.total ? '<div class="nfg-chip"><b data-to="'+S.day+'">'+nfAr(S.day)+'</b><span>يوم في الصوم من '+nfAr(S.total)+'</span></div>' : '')
+    + (S.left>0 ? '<div class="nfg-chip"><b data-to="'+S.left+'">'+nfAr(S.left)+'</b><span>يوم على العيد</span></div>' : '');
+  const o = document.createElement('div'); o.id = 'nf-greet'; o.setAttribute('role','dialog'); o.setAttribute('aria-modal','true'); o.setAttribute('aria-label','تهنئة صوم الميلاد');
+  o.innerHTML = '<div class="nfg-sky">'+stars+'<span class="nfg-shoot" style="top:9%;right:4%"></span><span class="nfg-shoot" style="top:46%;right:22%;animation-delay:5.8s"></span></div>'
+    + '<div class="nfg-stage"><div class="nfg-beam"></div><div class="nfg-moon"></div><div class="nfg-halo"></div><div class="nfg-wave"></div><div class="nfg-wave" style="animation-delay:.25s"></div><div class="nfg-wave" style="animation-delay:.5s"></div><div class="nfg-land">'+nfgLandSvg(S)+'</div>'
+    + '<div class="nfg-angel r">'+nfArt('@angel',74)+'</div><div class="nfg-angel l">'+nfArt('@angel',74)+'</div>'
+    + '<div class="nfg-star"><div class="nfg-rays"></div><div class="nfg-tail"></div><b><svg viewBox="-50 -50 100 100"><path d="M0 -48C3 -14 7 -8 34 0C7 8 3 14 0 48C-3 14 -7 8 -34 0C-7 -8 -3 -14 0 -48Z" fill="#ffde94"/><path d="M-20 -20Q-2 -6 20 -20Q6 -2 20 20Q2 6 -20 20Q-6 2 -20 -20Z" fill="#fff1c9" opacity=".85"/><circle r="9" fill="#fff"/></svg></b></div>'
+    + '<div class="nfg-text"><div class="nfg-kick">'+(nm ? 'كل سنة وإنت طيب يا '+escapeHtml(nm) : 'كل سنة وإنتم طيبين')+'</div><div class="nfg-title">صوم الميلاد المجيد</div><div class="nfg-sub">'+(first?'بدأت الرحلة':'ورحلتنا لبيت لحم مستمرة')+'</div>'
+    + '<div class="nfg-chips">'+chips+'</div>'
+    + '<div class="nfg-verse"><small>آية النهارده</small><p>«'+words+'»</p><small>'+escapeHtml(v[1])+'</small></div></div>'
+    + '<button type="button" class="nfg-go" ><span class="nfg-fill"></span><span class="nfg-candle"><span class="nfg-flame"></span></span><span class="nfg-go-t">دوس مطوّل ونوّر شمعتك</span></button>'
+    + '<button type="button" class="nfg-x" data-nf="greet-close" aria-label="إغلاق">✕</button></div><div class="nfg-flash"></div>';
   document.body.appendChild(o);
+  nfgInteract(o);
+  o._nfS = S;
+  nfjIntro(o);
   try{ vibrate([10,8,18]); }catch(e){}
+}
+function nfgClose(o){
+  if(!o || o.classList.contains('out')) return;
+  o.classList.add('out'); setTimeout(function(){ o.remove(); }, 580);
+}
+/* التفاعل: المشهد بيتحرك مع صباعك، اللمس بيطلّع نجوم، والشمعة بتنوّر بالدوس المطوّل */
+function nfgInteract(o){
+  const btn = o.querySelector('.nfg-go'), label = o.querySelector('.nfg-go-t'), HOLD = 1200;
+  let t0 = 0, raf = 0, lastBuzz = 0;
+  const set = function(k){ btn.style.setProperty('--h', k.toFixed(3)); o.style.setProperty('--glow', k.toFixed(3)); };
+  const step = function(now){
+    if(!t0 || !o.isConnected) return;
+    const k = Math.max(0, Math.min(1, (now-t0)/HOLD)); set(k);
+    if(now-lastBuzz>240){ lastBuzz = now; try{ vibrate(6+Math.round(k*10)); }catch(e){} }
+    if(k>=1){ t0 = 0; btn.classList.remove('holding'); nfgLight(o); return; }
+    raf = requestAnimationFrame(step);
+  };
+  const start = function(){ if(t0 || o.classList.contains('lit')) return; t0 = performance.now(); btn.classList.add('holding'); label.textContent = 'خليك دايس…'; raf = requestAnimationFrame(step); };
+  const stop = function(){ if(!t0) return; t0 = 0; cancelAnimationFrame(raf); btn.classList.remove('holding'); set(0); label.textContent = 'دوس مطوّل ونوّر شمعتك'; };
+  btn.addEventListener('pointerdown', function(e){ try{ btn.setPointerCapture(e.pointerId); }catch(err){} start(); });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){ btn.addEventListener(n, stop); });
+  btn.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  /* الكيبورد وقارئ الشاشة: ضغطة واحدة تكفي */
+  btn.addEventListener('click', function(e){ if(e.detail===0){ set(1); nfgLight(o); } });
+  o.addEventListener('pointermove', function(e){
+    o.style.setProperty('--px', ((e.clientX/innerWidth)*2-1).toFixed(2));
+    o.style.setProperty('--py', ((e.clientY/innerHeight)*2-1).toFixed(2));
+  });
+  o.addEventListener('pointerdown', function(e){
+    if(e.target.closest('button')) return;
+    for(let i=0;i<5;i++){
+      const p = document.createElement('span'); p.className = 'nfg-touch'; p.textContent = '✦';
+      p.style.cssText = 'left:'+(e.clientX-10+(i?Math.random()*60-30:0))+'px;top:'+(e.clientY-14+(i?Math.random()*60-30:0))+'px;animation-delay:'+(i*.06).toFixed(2)+'s';
+      o.appendChild(p); setTimeout(function(){ p.remove(); }, 1600);
+    }
+  });
+}
+/* الدوسة على الزرار: الشمعة تنوّر، شرار ونور يملا الشاشة، وبعدين تقفل */
+function nfgLight(o){
+  if(!o || o.classList.contains('lit')) return;
+  o.classList.add('lit');
+  const t = o.querySelector('.nfg-go-t'); if(t) t.textContent = 'شمعتك نوّرت 🙏';
+  for(let i=0;i<28;i++){
+    const p = document.createElement('span'), a = Math.PI*(1+Math.random()), d = 90+Math.random()*250;
+    p.className = 'nfg-spark'; p.textContent = i%3 ? '✦' : '•';
+    p.style.cssText = '--x:'+(Math.cos(a)*d*.75).toFixed(0)+'px;--y:'+(Math.sin(a)*d*1.3).toFixed(0)+'px;--s:'+(10+Math.random()*16).toFixed(0)+'px;animation-delay:'+(.2+Math.random()*.3).toFixed(2)+'s';
+    o.appendChild(p);
+  }
+  try{ vibrate([15,40,25]); }catch(e){}
+  const S = o._nfS || nfSeason(), count = nfjAddCandle(state.pid, S.sy);
+  setTimeout(function(){ if(o.isConnected && !o.classList.contains('out')) nfjCandles(o, S, count); }, 3000);
 }
 (function(){
   if(window.__nfInit) return; window.__nfInit = 1;
@@ -13378,9 +13746,10 @@ function nfShowGreeting(S){
     const b = e.target.closest && e.target.closest('[data-nf]'); 
     const o = document.getElementById('nf-greet');
     const ev = document.getElementById('nf-ev');
-    if(!b){ if(o && e.target===o) o.remove(); if(ev && e.target===ev) ev.remove(); return; }
+    if(!b){ if(ev && e.target===ev) ev.remove(); return; }
     const k = b.dataset.nf;
-    if(k==='greet-close'){ if(o) o.remove(); }
+    if(k==='greet-close'){ nfgClose(o); }
+    else if(k==='greet'){ nfShowGreeting(nfSeason()); }
     else if(k==='events'){ nfShowEvents(); }
     else if(k==='events-close'){ if(ev) ev.remove(); }
     else if(k==='card'){ const S = nfSeason(), v = NF_VERSES[S.day-1] || NF_VERSES[NF_VERSES.length-1]; try{ window.openVerseCard(v[0], v[1]); }catch(err){} }
