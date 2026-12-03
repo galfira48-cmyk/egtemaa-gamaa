@@ -34293,7 +34293,8 @@ function renderAdminHub(){
   const pendingQ = QUESTIONS.filter(q=>!q.answered).length;
   const pendingCC = (CUSTOM_CARD_REQUESTS||[]).filter(r=>r.status==='pending').length;
   const pendingPW = window.pwResetPending ? window.pwResetPending() : 0;
-  const badgeOf = tab => tab==='mymeeting' ? (window.myMeetingPending?window.myMeetingPending():0) : tab==='askfather' ? (window.askFatherPending?window.askFatherPending():0) : tab==='questions' ? pendingQ : tab==='reports' ? pendingR : tab==='trash' ? TRASH.length : tab==='cardshop' ? pendingCC : tab==='pwreset' ? pendingPW : 0;
+  const pendingPQ = window.ptsReqPending ? window.ptsReqPending() : 0;
+  const badgeOf = tab => tab==='mymeeting' ? (window.myMeetingPending?window.myMeetingPending():0) : tab==='askfather' ? (window.askFatherPending?window.askFatherPending():0) : tab==='questions' ? pendingQ : tab==='reports' ? pendingR : tab==='trash' ? TRASH.length : tab==='cardshop' ? pendingCC : tab==='pwreset' ? pendingPW : tab==='ptsreq' ? pendingPQ : 0;
   const tile = it=>{
     const b = badgeOf(it.tab);
     return `<button type="button" class="admin-hub-tile adm3-tile" data-action="admin-hub-tile" data-tab="${it.tab}" data-search="${escapeHtml((it.label+' '+(it.desc||'')+' '+(it.short||'')).toLowerCase())}">
@@ -34317,6 +34318,7 @@ function renderAdminHub(){
   const openAtt = ATT_KEYS.filter(k=>{ const c=attCfg(k); return c && c.open; }).map(k=>ATT_TYPES[k].label);
   const attn = [
     {tab:'reports',  icon:'🛠️', lab:'بلاغات مفتوحة',     n:pendingR},
+    {tab:'ptsreq',   icon:'✦', lab:'طلبات نقاط',        n:pendingPQ},
     {tab:'cardshop', icon:'💳', lab:'طلبات كروت مخصصة', n:pendingCC},
     {tab:'pwreset',  icon:'🔐', lab:'طلبات نسيان الباسورد', n:pendingPW}
   ].filter(a=>a.n>0);
@@ -34378,6 +34380,7 @@ function adminPendingBadge(tab){
   if(tab==='reports') return REPORTS.filter(r=>!r.resolved).length;
   if(tab==='cardshop') return (CUSTOM_CARD_REQUESTS||[]).filter(r=>r.status==='pending').length;
   if(tab==='pwreset') return window.pwResetPending ? window.pwResetPending() : 0;
+  if(tab==='ptsreq') return window.ptsReqPending ? window.ptsReqPending() : 0;
   return 0;
 }
 function renderAdminSiblingNav(){
@@ -63174,6 +63177,7 @@ async function send(type){
   try{ S.reqs = parse(r.value) || S.reqs; }catch(e){}
   closeSheet();
   sentToast();
+  try{ notifyAdminsNewReq(rec); }catch(e){}
   try{ if(typeof playSuccessCelebration==='function'){} }catch(e){}
 }
 
@@ -63283,6 +63287,38 @@ async function setWindow(days){
   if(r){ S.cfg = parse(r.value) || { on:days>0, until:until }; S.lastC = Date.now(); toast(days>0 ? '✅ الزرار ظاهر لمدة '+days+' يوم' : 'الزرار اتخفى'); try{ render(); }catch(e){} sync(); }
   else toast('تعذّر الحفظ', true);
 }
+
+/* ---------- تنبيه الأدمن بطلبات النقاط الجديدة (جوه الموقع + على الموبايل) ---------- */
+var KA = 'glv-pq-admin-pids', lastN = -1, lastPoll = 0, regPid = null;
+function pendingN(){ var R = S.reqs || {}; return Object.keys(R).filter(function(k){ var r = R[k]; return r && (r.status==='pending' || (r.status==='rejected' && r.appeal)); }).length; }
+function pollAdmin(){
+  if(!isAdmin() || S.loadingR) return;
+  lastPoll = Date.now(); S.loadingR = true;
+  jget(KR).then(function(o){
+    S.loadingR = false; S.reqs = (o && typeof o==='object') ? o : {};
+    var n = pendingN();
+    if(lastN>=0 && n>lastN){
+      toast('🔔 طلب نقاط جديد محتاج مراجعتك');
+      try{ if(navigator.vibrate) navigator.vibrate([120,70,120,70,200]); }catch(e){}
+      try{ sentSnd('ok'); }catch(e){}
+    }
+    var changed = (n!==lastN); lastN = n;
+    if(changed){ var a = document.activeElement; if(!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName))){ try{ render(); }catch(e){} } }
+  }).catch(function(){ S.loadingR = false; });
+}
+window.ptsReqPending = function(){ if(isAdmin() && Date.now()-lastPoll>20000) pollAdmin(); return pendingN(); };
+/* الأدمن اللي داخل بحساب مشارك بيتسجّل هنا عشان إشعار الموبايل يوصله */
+function registerAdminDevice(){
+  var me = pid(); if(!isAdmin() || !me || regPid===me) return; regPid = me;
+  ju(KA, function(o){ o = (o && typeof o==='object') ? o : {}; o[me] = now(); return o; }).catch(function(){ regPid = null; });
+}
+function notifyAdminsNewReq(rec){
+  jget(KA).then(function(o){
+    var txt = '🔔 طلب نقاط جديد من '+(rec.name||'مشارك')+' — افتح لوحة المنظمين';
+    Object.keys(o||{}).forEach(function(id){ if(id!==rec.pid){ try{ pushNotification(id, txt, '🔔'); }catch(e){} } });
+  });
+}
+setInterval(function(){ try{ registerAdminDevice(); if(isAdmin() && Date.now()-lastPoll>20000) pollAdmin(); }catch(e){} }, 10000);
 
 window.FXADMIN = window.FXADMIN || {};
 window.FXADMIN.ptsreq = adminHtml;
