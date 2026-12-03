@@ -4407,6 +4407,7 @@ body:has(.snp) .room-chat-launcher:not(.open),body:has(.snp) .att-fab{display:no
   .dq.soon{ --q1:#7C9CFF; --q2:#5A67D8; opacity:.92; }
   .dq.miss{ --q1:#8d93b5; --q2:#5c6290; opacity:.78; }
   .dq.miss .dq-d{ -webkit-text-fill-color:rgba(255,255,255,.6); }
+  .dq-grid > .dq:only-child{ grid-column:1/-1; justify-self:center; width:calc(50% - 7px); }
   @keyframes dqIn{ from{ opacity:0; transform:translateY(16px) scale(.9) rotate(0deg); } }
   @keyframes dqGlow{ 0%{ box-shadow:0 18px 34px -16px rgba(244,183,64,.6), 0 0 0 0 rgba(244,183,64,.5); } 70%,100%{ box-shadow:0 18px 34px -16px rgba(244,183,64,.6), 0 0 0 14px rgba(244,183,64,0); } }
   @media (prefers-reduced-motion:reduce){ .dq,.dq.open{ animation:none !important; } }
@@ -36928,22 +36929,8 @@ function renderAttendanceScanPage(){
       <button class="icon-btn" data-action="back">${ICO.back}</button>
       <div class="back-title">${t.full}</div>
     </div>
-    <div class="ap-page ${anim?'ap-anim':''} ${open&&!done?'ap-open':''}">
-    <div class="ap-pass" style="--cap:${t.color};--c1:${c1}">
-      <svg class="ap-cross" viewBox="0 0 100 100" aria-hidden="true"><g stroke-width="6" stroke-linecap="round" fill="none"><path d="M50 24V76M24 50H76"/><path d="M39 24H61M39 76H61M24 39V61M76 39V61"/></g><g stroke="none" fill="#FFDE94"><circle cx="50" cy="14" r="3.6"/><circle cx="50" cy="86" r="3.6"/><circle cx="14" cy="50" r="3.6"/><circle cx="86" cy="50" r="3.6"/><circle cx="39" cy="15" r="2.6"/><circle cx="61" cy="15" r="2.6"/><circle cx="39" cy="85" r="2.6"/><circle cx="61" cy="85" r="2.6"/><circle cx="15" cy="39" r="2.6"/><circle cx="15" cy="61" r="2.6"/><circle cx="85" cy="39" r="2.6"/><circle cx="85" cy="61" r="2.6"/></g><circle cx="50" cy="50" r="7" stroke-width="3"/><circle cx="50" cy="50" r="2.4" fill="#FFDE94" stroke="none"/></svg>
-      <div class="ap-dust" aria-hidden="true">${[8,22,36,50,64,78,90].map((x,i)=>`<i style="left:${x}%;--sx:${i%2?14:-14}px;animation-delay:${(i*.7).toFixed(1)}s;animation-duration:${4+i%3}s"></i>`).join('')}</div>
-      <div class="ap-pass-top">
-        <div class="ap-ico${attIcoAttrs(type)}">${attIconHtml(type)}</div>
-        <div class="ap-txt"><div class="ap-title">${t.full}</div><div class="ap-sub">${sessionName}</div></div>
-      </div>
-      <div class="ap-foot"><span class="ap-pill ${st.cls}" role="status" aria-live="polite"><i></i>${st.txt}</span><span class="ap-cnt">${mine.length ? 'حضرت '+mine.length+' '+attTimesWord(mine.length) : 'لسه ما حضرتش'}</span></div>
-    </div>
+    <div class="ap-page ${anim?'ap-anim':''}">
     ${action}
-    ${verseHtml}
-    ${statsHtml}
-    ${badgesHtml}
-    <div class="section-title">حضورك السابق <span class="sub">${mine.length} مرة</span></div>
-    <div class="card"><div class="ap-hist">${hist || '<div class="empty-note">لسه ما سجلتش حضور في '+t.label+'</div>'}</div></div>
     </div>
   `;
 }
