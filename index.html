@@ -4348,6 +4348,34 @@ body:has(.snp) .room-chat-launcher:not(.open),body:has(.snp) .att-fab{display:no
   .ap-row-n{ flex:1; min-width:0; font-weight:800; font-size:13.5px; }
   .ap-row-t{ font-size:11px; color:var(--text-muted); white-space:nowrap; }
   @media (prefers-reduced-motion:reduce){ .ap-finder b,.ap-ok,.ap-ok svg,.ap-pill.open i{ animation:none !important; } }
+  /* ---------- مربعات أيام النشاط (صفحة حضور الاجتماع/القداس/التسبحة) ---------- */
+  .dg-hint{ margin:-2px 0 12px; font-size:12px; font-weight:700; color:var(--text-muted); text-align:center; }
+  .dg-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+  @media (min-width:520px){ .dg-grid{ grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  .dg-box{ position:relative; aspect-ratio:1/1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:8px 4px 6px; border-radius:20px; border:1.5px solid var(--border); background:linear-gradient(165deg,var(--surface),var(--surface-2)); color:var(--text); font-family:inherit; text-align:center; cursor:pointer; overflow:hidden; -webkit-tap-highlight-color:transparent; box-shadow:0 10px 22px -14px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.05); animation:dgIn .45s cubic-bezier(.22,.9,.3,1) both; animation-delay:calc(var(--i,0)*45ms); transition:transform .15s ease; }
+  .dg-box:active{ transform:scale(.95); }
+  .dg-box:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+  .dg-wd{ font-size:10.5px; font-weight:800; color:var(--text-muted); line-height:1.25; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .dg-d{ font-family:'Cairo',sans-serif; font-weight:900; font-size:30px; line-height:1.05; }
+  .dg-m{ font-size:10.5px; font-weight:700; color:var(--text-muted); line-height:1.25; }
+  .dg-tag{ margin-top:5px; padding:2px 10px; border-radius:20px; font-size:10px; font-weight:800; line-height:1.5; background:rgba(127,127,160,.12); border:1px solid var(--border); color:var(--text-muted); }
+  .dg-ic{ position:absolute; top:7px; inset-inline-start:7px; width:20px; height:20px; display:flex; align-items:center; justify-content:center; border-radius:50%; color:var(--text-muted); }
+  .dg-ic svg{ width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  .dg-box.done{ border-color:rgba(95,224,164,.5); background:linear-gradient(165deg,rgba(95,224,164,.16),rgba(95,224,164,.04)); }
+  .dg-box.done .dg-d{ color:var(--good); }
+  .dg-box.done .dg-ic{ background:rgba(95,224,164,.2); color:var(--good); }
+  .dg-box.done .dg-tag{ background:rgba(95,224,164,.15); border-color:rgba(95,224,164,.45); color:var(--good); }
+  .dg-box.open{ border-color:var(--gold); background:linear-gradient(165deg,rgba(244,183,64,.22),rgba(244,183,64,.05)); animation:dgIn .45s cubic-bezier(.22,.9,.3,1) both, dgPulse 2.2s ease-out infinite; animation-delay:calc(var(--i,0)*45ms), .6s; }
+  .dg-box.open .dg-d{ color:var(--gold); }
+  .dg-box.open .dg-ic{ width:26px; height:26px; background:var(--gold); color:#2B1B00; }
+  .dg-box.open .dg-ic svg{ width:15px; height:15px; }
+  .dg-box.open .dg-tag{ background:var(--gold); border-color:var(--gold); color:#2B1B00; }
+  .dg-box.soon,.dg-box.miss{ opacity:.8; }
+  .dg-box.miss .dg-ic{ color:var(--danger); }
+  .dg-manual{ padding:14px 16px 16px; }
+  @keyframes dgIn{ from{ opacity:0; transform:translateY(10px) scale(.94); } }
+  @keyframes dgPulse{ 0%{ box-shadow:0 0 0 0 rgba(244,183,64,.5), 0 12px 26px -12px rgba(244,183,64,.45); } 70%,100%{ box-shadow:0 0 0 12px rgba(244,183,64,0), 0 12px 26px -12px rgba(244,183,64,.45); } }
+  @media (prefers-reduced-motion:reduce){ .dg-box,.dg-box.open{ animation:none !important; } }
 
 
   /* ---------- حركة صفحة النشاط ---------- */
@@ -36644,6 +36672,51 @@ function renderAttendancePage(){
     </div>
   `;
 }
+/* ===== أيام النشاط: مربعات بتعرض كل يوم الأدمن ضافه (اليوم الحالي + الأيام اللي فاتت) وفي كل مربع المسح ===== */
+function attDaysList(type){
+  const out = [], seen = {};
+  const cv = attViewCfg(type), raw = attCfg(type);
+  const mk = (x, cur)=>({ sid:x.sessionId, name:x.name||'', ts:x.startedAt||0, open:!!x.open, closedAt:x.closedAt||null, cur:cur });
+  if(cv && cv.sessionId){ out.push(mk(cv, true)); seen[cv.sessionId] = 1; }
+  ((raw && raw.history) || []).forEach(h=>{ if(h && h.sessionId && !seen[h.sessionId]){ seen[h.sessionId] = 1; out.push(mk(h, false)); } });
+  return out.sort((a,b)=>(b.ts||0)-(a.ts||0));
+}
+function attDayBoxHtml(type, d, pid, i){
+  const rec = ATT_RECORDS && ATT_RECORDS[attRecKey(pid, type, d.sid)];
+  const dt = new Date(d.ts || attNowMs());
+  const isToday = attIsoOf(dt.getTime()) === attTodayISO();
+  const wd = isToday ? 'النهارده' : ATT_WEEKDAYS[dt.getDay()];
+  let dn = String(dt.getDate()), mo = '';
+  try{ dn = dt.toLocaleDateString('ar-EG',{day:'numeric'}); mo = dt.toLocaleDateString('ar-EG',{month:'long'}); }catch(e){}
+  const nm = d.name || ATT_TYPES[type].label;
+  let cls, tag, ico, msg = '';
+  if(rec){ cls = 'done'; tag = 'حضرت'; ico = ATT_TICK_SVG; msg = 'حضرت «'+nm+'» — '+attFmtTime(rec.ts)+(rec.pts>0 ? ' · +'+rec.pts+' نقطة' : ''); }
+  else if(d.open){ cls = 'open'; tag = 'امسح'; ico = ATT_SCAN_SVG; }
+  else if(d.cur && !d.closedAt){ cls = 'soon'; tag = 'قريبًا'; ico = ATT_LOCK_SVG; msg = '«'+nm+'» — الحضور لسه ما اتفتحش'; }
+  else { cls = 'miss'; tag = 'فاتك'; ico = ATT_LOCK_SVG; msg = '«'+nm+'» — الحضور مقفول وماسجلتش فيه'; }
+  const inner = '<span class="dg-ic">'+ico+'</span><span class="dg-wd">'+escapeHtml(wd)+'</span><b class="dg-d">'+escapeHtml(dn)+'</b><span class="dg-m">'+escapeHtml(mo)+'</span><span class="dg-tag">'+tag+'</span>';
+  const sty = 'style="--i:'+Math.min(i,12)+'"';
+  if(cls==='open') return '<button type="button" class="dg-box open" '+sty+' data-action="open-scan" data-mode="attendance" data-session="'+type+'" data-sid="'+escapeHtml(d.sid)+'" aria-label="امسح كود الحضور — '+escapeHtml(nm)+'" title="'+escapeHtml(nm)+'">'+inner+'</button>';
+  return '<button type="button" class="dg-box '+cls+'" '+sty+' data-action="att-day-info" data-msg="'+escapeHtml(msg)+'" title="'+escapeHtml(nm)+'">'+inner+'</button>';
+}
+function attDaysGridHtml(type, pid){
+  const t = ATT_TYPES[type], days = attDaysList(type);
+  if(!days.length){
+    return '<div class="ap-panel"><div class="ap-lock">'+ATT_LOCK_SVG+'</div><div class="ap-h">'+(!_attFresh ? 'بنتأكد من حالة التسجيل…' : 'لسه مفيش أيام')+'</div><div class="ap-p">'+(!_attFresh ? 'لو النت ضعيف استنى ثواني وهتتحدّث الصفحة لوحدها' : 'أول ما المنظمين يضيفوا يوم '+escapeHtml(t.label)+' هتلاقيه هنا')+'</div></div>';
+  }
+  const had = d=>!!(ATT_RECORDS && ATT_RECORDS[attRecKey(pid, type, d.sid)]);
+  const got = days.filter(had).length, openN = days.filter(d=>d.open && !had(d)).length;
+  return '<div class="section-title">أيام '+escapeHtml(t.label)+' <span class="sub">حضرت '+got+' من '+days.length+'</span></div>'
+    + (openN ? '<div class="dg-hint">دوس على اليوم المفتوح وامسح كود الـQR</div>' : '')
+    + '<div class="dg-grid">'+days.map((d,i)=>attDayBoxHtml(type, d, pid, i)).join('')+'</div>';
+}
+function attManualPanelHtml(type, pid){
+  const d = attDaysList(type).find(x=>x.open && !(ATT_RECORDS && ATT_RECORDS[attRecKey(pid, type, x.sid)]));
+  if(!d) return '';
+  return '<div class="ap-panel dg-manual"><div class="ap-or" style="margin-top:0">أو اكتب الكود يدويًا'+(d.name ? ' — '+escapeHtml(d.name) : '')+'</div>'
+    + '<div class="ap-manual"><input class="field" id="att-manual-input" dir="ltr" data-sid="'+escapeHtml(d.sid)+'" placeholder="مثال: KX47" autocomplete="off" />'
+    + '<button type="button" class="btn btn-outline" style="width:auto;padding:0 20px;" data-action="att-manual-submit" data-type="'+type+'" data-sid="'+escapeHtml(d.sid)+'">تأكيد</button></div></div>';
+}
 function renderAttendanceScanPage(){
   const type = state.attType; const t = ATT_TYPES[type];
   if(!t) return renderAttendancePage();
@@ -36728,6 +36801,10 @@ function renderAttendanceScanPage(){
       <div class="ap-p">${!_attFresh ? 'لو النت ضعيف استنى ثواني وهتتحدّث الصفحة لوحدها' : (c ? 'المنظمين هيفتحوه أول ما النشاط يبدأ' : 'المنظمين هيفتحوه في وقته')}</div>
     </div>`;
   }
+  if(_attLoadedOnce){
+    /* الإيصال (لو اتسجّل اليوم الحالي) فوق، وبعده مربعات الأيام، والكتابة اليدوية تحتها */
+    action = (done ? action : '') + attDaysGridHtml(type, pid) + attManualPanelHtml(type, pid);
+  }
   const hist = mine.slice(0,8).map((r,i)=>`<div class="ap-row" style="--i:${i}"><span class="ap-dot">${ATT_TICK_SVG}</span><div class="ap-row-n">${escapeHtml(r.sname||t.label)}</div><div class="ap-row-t">${attFmtTime(r.ts)}</div></div>`).join('');
   return `
     <div class="back-row">
@@ -36777,6 +36854,7 @@ function showAttOk(o){
   setTimeout(()=>{ try{ const r = ov.querySelector('.att-ok-card').getBoundingClientRect(); goldDustBurst(r.left+r.width/2, r.top+80, 22); }catch(e){} }, 220);
 }
 async function tryAttendance(codeRaw, typeArg){
+  const wantSid = (arguments.length>2) ? arguments[2] : window._attSid; /* اليوم اللي المخدوم داس على مربعه */
   const type = ATT_TYPES[typeArg] ? typeArg : state.attType;
   const t = ATT_TYPES[type];
   if(!t || !state.pid) return false;
@@ -36803,6 +36881,8 @@ async function tryAttendance(codeRaw, typeArg){
   if(!cfg[type]){ showToast(viaCache ? 'النت ضعيف ومقدرناش نتأكد من حالة التسجيل أو الكود — جرّب تاني بعد ثواني' : 'التسجيل لسه ما اتفتحش', true); return false; }
   if(!viaCache) ATT_CONFIG = cfg;
   let c = cfg[type];
+  const hd = (wantSid && wantSid!==c.sessionId) ? (c.history||[]).find(x=>x && x.sessionId===wantSid) : null;
+  if(hd) return attRecordHistDay(type, t, c, hd, code, viaCache);
   if(!c.open){ showToast(viaCache ? 'النت ضعيف ومقدرناش نتأكد من حالة التسجيل أو الكود — جرّب تاني بعد ثواني' : 'التسجيل في '+t.label+' مقفول حاليًا', true); if(!viaCache) render(); return false; }
   if(code !== attNormCode(c.code)){
     if(viaCache){ showToast('النت ضعيف ومقدرناش نتأكد من حالة التسجيل أو الكود — جرّب تاني بعد ثواني', true); return false; }   /* الكاش ممكن يكون قديم: مانقولش للمستخدم إن الكود غلط */
@@ -36850,6 +36930,25 @@ async function tryAttendance(codeRaw, typeArg){
   return true;
 }
 
+/* تسجيل حضور في يوم من الأيام اللي فاتت — بيشتغل بس لو الأدمن فاتح استقبال اليوم ده */
+async function attRecordHistDay(type, t, c, hd, code, viaCache){
+  const pid = state.pid, nm = hd.name || t.label;
+  if(viaCache){ showToast('تسجيل الأيام السابقة محتاج اتصال بالنت — جرّب تاني بعد ثواني', true); return false; }
+  if(!hd.open){ showToast('الحضور في «'+nm+'» مقفول', true); render(); return false; }
+  const need = attFixedQr(type) ? c.code : (hd.code || c.code);
+  if(code !== attNormCode(need)){ apShake(); showToast('كود الحضور غير صحيح أو منتهي', true); return false; }
+  const rkey = attRecKey(pid, type, hd.sessionId), pts = attPtsOfCfg(type, hd);
+  let dup = false;
+  const ok = await attRecUpdate(o=>{ dup = !!o[rkey]; if(!dup) o[rkey] = { pid, type, sid:hd.sessionId, sname:nm, ts:attNowMs(), pts }; });
+  if(!ok){ showToast('تعذر حفظ الحضور — تحقق من الاتصال وحاول مرة أخرى', true); return false; }
+  if(dup){ showToast('سجّلت حضورك في اليوم ده قبل كده', true); render(); return false; }
+  vibrate([18,40,18]);
+  _apCelebrate = true; _apKey = null; apChime();
+  showAttOk({label:nm, pts});
+  pushNotification(pid, 'تم تسجيل حضورك في '+nm + (pts>0 ? ' وأخدت '+pts+' نقطة' : ''), '✅');
+  render();
+  return true;
+}
 /* ---------- لوحة الأدمن ---------- */
 function attAdminType(){ const v = state.attNav && state.attNav.type; return ATT_TYPES[v] ? v : 'mass'; }
 let _attAnimKey = '';
@@ -36959,7 +37058,8 @@ function renderAdminAttendanceTabInner(){
         ${top}
         ${sumHtml}
         ${day.code?`<div class="dp-code" style="margin-top:14px;">${escapeHtml(day.code)}</div>`:''}
-        <div class="hint" style="margin-top:8px;text-align:center;">كود اليوم ده مش بيشتغل غير لما تفعّله — وقتها اليوم الحالي بيتحفظ في الأيام.</div>
+        <div class="dp-row" style="margin-top:14px;"><div><b>استقبال الحضور لليوم ده</b><small>${day.open?'المخدومين يقدروا يسجّلوا حضورهم في اليوم ده من مربعه':'مقفول — اليوم ده للعرض بس'}</small></div><button type="button" class="switch ${day.open?'on':''}" data-action="att-admin-hist-toggle" data-type="${type}" data-sid="${escapeHtml(sid)}"></button></div>
+        <div class="hint" style="margin-top:8px;text-align:center;">افتح الاستقبال لو عايز المخدومين يسجّلوا في اليوم ده من غير ما تغيّر اليوم الحالي، أو فعّله عشان يبقى هو اليوم الحالي.</div>
         <button type="button" class="btn btn-primary" style="margin-top:12px;width:100%;" data-action="att-admin-activate" data-type="${type}" data-sid="${escapeHtml(sid)}">🔁 فعّل اليوم ده</button>
       </section>
       ${who ? `<div class="dr-head"><b>اللي حضروا</b><span>${dRecs.length}</span></div><div class="dp-whos">${who}</div>` : ''}
@@ -37022,15 +37122,15 @@ function renderAdminAttendanceTabInner(){
   const staleBanner = isStale ? (attFixedQr(type) ? `<div class="att-stale"><div class="att-stale-txt"><b>✅ الكود ثابت — اليوم بيتفتح لوحده</b><small>أول ما تفتح الاستقبال أو حد يمسح الكود بيتعمل يوم النهارده تلقائي (آخر يوم: ${escapeHtml(c.name||'')})</small></div></div>` : `<div class="att-stale"><div class="att-stale-txt"><b>⚠️ اليوم الحالي من تاريخ سابق</b><small>${escapeHtml(c.name||'')} · ${attFmtTime(c.startedAt)}</small></div><button type="button" class="btn btn-primary" data-action="att-admin-today" data-type="${type}">ابدأ يوم النهارده</button></div>`) : '';
   const formOpen = nav.page==='new';
   const cntSid = sid => Object.values(ATT_RECORDS||{}).filter(r=>r && r.type===type && r.sid===sid).length;
-  const daysAll = [{sid:c.sessionId, name:c.name, t:c.startedAt, cur:true}].concat((c.history||[]).slice().reverse().map(h=>({sid:h.sessionId, name:h.name, t:h.startedAt, cur:false})));
+  const daysAll = [{sid:c.sessionId, name:c.name, t:c.startedAt, cur:true}].concat((c.history||[]).slice().reverse().map(h=>({sid:h.sessionId, name:h.name, t:h.startedAt, cur:false, open:!!h.open})));
   const _dk = type+':'+(formOpen ? 'home' : (nav.page||'home')); const playAll = _dk!==_attDaysKey; _attDaysKey = _dk;
   const fresh = state.attFreshSid || ''; state.attFreshSid = null;
   const dayTilesArr = daysAll.map((d,i)=>{
     let wd='', dn='', mo='';
     try{ const dt = new Date(d.t); wd = dt.toLocaleDateString('ar-EG',{weekday:'long'}); dn = dt.toLocaleDateString('ar-EG',{day:'numeric'}); mo = dt.toLocaleDateString('ar-EG',{month:'short'}); }catch(e){}
     const n = cntSid(d.sid), pc = total ? Math.min(100, Math.round(n/total*100)) : 0;
-    const st = d.cur ? (c.open ? ['open','مفتوح'] : ['shut','مقفول']) : ['arch','أرشيف'];
-    return {closed:!(d.cur && c.open), html:`<button type="button" class="dr dr-${st[0]}${d.cur?' cur':''}${d.sid===fresh?' fresh':(playAll?' in':'')}" style="--i:${i};--pc:${pc}" data-action="att-admin-day" data-type="${type}" data-sid="${escapeHtml(d.sid)}" aria-label="${escapeHtml(d.name||'')}">
+    const st = d.cur ? (c.open ? ['open','مفتوح'] : ['shut','مقفول']) : (d.open ? ['open','مفتوح'] : ['arch','أرشيف']);
+    return {closed:!((d.cur && c.open) || d.open), html:`<button type="button" class="dr dr-${st[0]}${d.cur?' cur':''}${d.sid===fresh?' fresh':(playAll?' in':'')}" style="--i:${i};--pc:${pc}" data-action="att-admin-day" data-type="${type}" data-sid="${escapeHtml(d.sid)}" aria-label="${escapeHtml(d.name||'')}">
       <span class="dr-date"><span class="dr-ring"><b>${escapeHtml(dn)}</b></span><span class="dr-dcol"><small>${escapeHtml(mo)}</small><em class="dr-pc">${pc}%</em></span></span>
       <span class="dr-body"><span class="dr-name">${escapeHtml(d.name||wd)}</span><span class="dr-sub">${escapeHtml(wd)} · ${n} من ${total}</span><u class="dr-bar"><i style="width:${pc}%"></i></u></span>
       <span class="dr-side"><span class="dr-chip st-${st[0]}"><i></i>${st[1]}</span><svg class="dr-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
@@ -37581,6 +37681,15 @@ async function attAdminAction(action, el){
     }, {icon:'🗑️', confirmLabel:'حذف'});
     return;
   }
+  if(action==='att-admin-hist-toggle'){
+    const sid = el.dataset.sid; let nowOpen = false;
+    const ok = await attCfgUpdate(o=>{
+      const prev = o[type]; const h = prev && (prev.history||[]).find(x=>x.sessionId===sid); if(!h) return;
+      h.open = !h.open; nowOpen = h.open; if(h.open) h.closedAt = null;
+    });
+    saveToast(ok, nowOpen ? 'اتفتح الحضور لليوم ده' : 'اتقفل الحضور لليوم ده');
+    return;
+  }
   if(action==='att-admin-activate'){
     const sid = el.dataset.sid;
     showConfirmDialog('هتفعّل اليوم ده بكوده، واليوم الحالي هيتحفظ في الأيام. متأكد؟', async ()=>{
@@ -37809,14 +37918,15 @@ function attHandleAction(action, el){
   else if(action==='att-manual-submit'){
     const i = document.getElementById('att-manual-input');
     if(!i || !i.value.trim()){ showToast('اكتب الكود أولاً', true); return; }
-    tryAttendance(i.value, type);
+    tryAttendance(i.value, type, el.dataset.sid || null);
   }
+  else if(action==='att-day-info'){ if(el.dataset.msg) showToast(el.dataset.msg); }
   else if(action.indexOf('att-admin-')===0){ attAdminAction(action, el); }
 }
 document.addEventListener('keydown', (e)=>{
   if((e.key==='Enter' || e.key===' ') && e.target && e.target.classList && (e.target.classList.contains('att-glass') || e.target.classList.contains('tk'))){ e.preventDefault(); e.target.click(); return; }
   if(e.key !== 'Enter' || !e.target) return;
-  if(e.target.id==='att-manual-input'){ e.preventDefault(); tryAttendance(e.target.value, state.attType); }
+  if(e.target.id==='att-manual-input'){ e.preventDefault(); tryAttendance(e.target.value, state.attType, e.target.dataset.sid || null); }
   else if(e.target.id==='att-ask-input'){ e.preventDefault(); const b = document.querySelector('[data-action="att-admin-ask"]'); if(b) b.click(); }
   else if(e.target.id==='att-add-input'){ e.preventDefault(); const b = document.querySelector('[data-action="att-admin-add"]'); if(b) b.click(); }
   else if(e.target.id==='att-pts-input'){ e.preventDefault(); const b = document.querySelector('[data-action="att-admin-save-points"]'); if(b) b.click(); }
@@ -38111,7 +38221,7 @@ document.addEventListener('click', (e)=>{
   else if(action==='admin-reset-pass'){ doAdminResetPass(el.dataset.pid); }
   else if(action==='back'){ goBack(); }
   else if(action==='logout'){ const outPid = state.pid; forgetLogin(); stopAmbient(); state = FRESH_STATE(); state.view='login'; render(); if(outPid) clearDeviceSession(outPid); }
-  else if(action==='open-scan'){ openScanModal(el.dataset.mode || 'checkin', el.dataset.session); }
+  else if(action==='open-scan'){ window._attSid = el.dataset.sid || null; openScanModal(el.dataset.mode || 'checkin', el.dataset.session); }
   else if(action.indexOf('att-')===0){ attHandleAction(action, el); }
   else if(action==='close-scan'){ closeScanModal(); }
   else if(action==='submit-fallback-code'){ doFallbackSubmit(); }
