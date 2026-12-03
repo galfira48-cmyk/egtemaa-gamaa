@@ -19755,25 +19755,27 @@ function renderShopCustomTab(){
   const pid = state.pid;
   const price = cardTierPrice('custom');
   const req = myCustomCardRequest(pid);
-  if(req && req.status!=='received'){
+  if(req && req.status!=='received' && req.status!=='rejected'){
     if(req.status==='pending'){
       return `<div class="shop-custom-box"><div class="shop-custom-status">
         <img src="${req.photo}" alt="طلبك" style="width:120px;height:120px;object-fit:cover;border-radius:14px;" />
-        <div class="shop-custom-status-badge pending">⏳ طلبك وصل للأدمن وبيتم تجهيزه</div>
-        <div class="hint">هتوصلك رسالة هنا لما الكارد المميز بتاعك يبقى جاهز</div>
+        <div class="shop-custom-status-badge pending">⏳ طلبك وصل للأدمن وبيراجعه</div>
+        <div class="hint">الأدمن هيوافق أو يرفض، وهتعرف هنا فورًا</div>
       </div></div>`;
     }
     return `<div class="shop-custom-box"><div class="shop-custom-status">
       <img src="${req.resultImage}" alt="الكارد المخصص" style="width:150px;height:94px;object-fit:cover;border-radius:14px;box-shadow:0 8px 18px rgba(0,0,0,.35);" />
-      <div class="shop-custom-status-badge ready">🎉 الكارد المميز بتاعك جاهز!</div>
+      <div class="shop-custom-status-badge ready">🎉 الأدمن وافق على صورتك — استلم الكارد!</div>
       <button type="button" class="btn btn-primary" data-action="claim-custom-card">استلام الكارد 🎁</button>
     </div></div>`;
   }
   const bal = WALLET[state.pid]||0;
+  const rejNote = (req && req.status==='rejected') ? `<div class="hint" style="margin:0 0 10px;color:var(--danger,#FF6B6B);">✖️ الأدمن رفض صورتك اللي فاتت واتردّت نقاطك — ارفع صورة تانية وابعت طلب جديد</div>` : '';
   return `
     <div class="shop-custom-box">
+      ${rejNote}
       <div style="font-family:'Cairo',sans-serif;font-weight:800;font-size:13.5px;margin-bottom:8px;">✨ اطلب كارد مخصص خاص بيك</div>
-      <div class="hint" style="margin:0 0 12px;">ابعت صورة عايز تكون تصميم كارتك عليها، الأدمن هيصمم لك كارد مميز بيها وهتستلمها هنا</div>
+      <div class="hint" style="margin:0 0 12px;">ارفع الصورة اللي عايزها تبقى تصميم كارتك، والأدمن هيوافق عليها أو يرفضها، وبعد الموافقة تستلمها هنا</div>
       <label class="shop-custom-upload" id="custom-card-upload-label">
         <span id="custom-card-upload-hint">📷 اختار صورة</span>
         <input type="file" accept="image/*" id="custom-card-upload" style="display:none;" />
@@ -19811,7 +19813,7 @@ async function doSubmitCustomCard(price){
   if(bal < price){ showToast(`محتاج ${price-bal} نقطة كمان في الفيزا عشان تطلب الكارد المخصص`, true); return; }
   CUSTOM_CARD_REQUESTS = await loadCustomCardRequests();
   const existing = myCustomCardRequest(state.pid);
-  if(existing && existing.status!=='received'){ render(); return; }
+  if(existing && existing.status!=='received' && existing.status!=='rejected'){ render(); return; }
   const okPay = await visaPayConfirm({ title:'تأكيد طلب الكارد المخصص', subtitle:'تصميم خاص بيتجهّز بواسطة المنظمين', amount: price,
     rows:[['رصيدك الحالي', bal+' نقطة'], ['الرصيد بعد الطلب', (bal-price)+' نقطة']], label:'اسحب للطلب' });
   if(!okPay) return;
@@ -19823,7 +19825,7 @@ async function doSubmitCustomCard(price){
   try{ await updateVisaCard(state.pid, { editOpen:true }); }catch(e){}
   vtxLogSafe([{ pid:state.pid, type:'shop_custom', amount:price, balAfter:(WALLET[state.pid]||0), note:'كارد بتصميم خاص' }]);
   const name = (PARTICIPANTS.find(x=>x.id===state.pid)||{}).name || '';
-  CUSTOM_CARD_REQUESTS.push({ id:'cc'+Date.now()+Math.random().toString(36).slice(2,6), pid:state.pid, name, photo, status:'pending', resultImage:null, ts:Date.now(), resultTs:null });
+  CUSTOM_CARD_REQUESTS.push({ id:'cc'+Date.now()+Math.random().toString(36).slice(2,6), pid:state.pid, name, photo, status:'pending', resultImage:null, ts:Date.now(), resultTs:null, paid:price });
   const saved = await saveCustomCardRequestsWithRetry(CUSTOM_CARD_REQUESTS);
   state.customCardDraftPhoto = null;
   if(!saved){ showToast('⚠️ حصلت مشكلة في إرسال الطلب، جرب تاني', true); visaPosAbort(); }
@@ -32936,8 +32938,6 @@ const ADMIN_LOCKOUT_MS = 60000;
    الحساب بيتعمل من Firebase Console ← Authentication ← Users (والتسجيل الجديد يتقفل من Settings ← User actions).
    ADMIN_EMAILS: قايمة إيميلات مسموح لها بالدخول (اختياري — لو فاضية أي حساب موجود في المشروع يدخل). */
 const ADMIN_EMAILS = [];
-const ADMIN_ALLOW_LEGACY_CODE = false;   /* الكود القديم (4 أرقام) للمنظمين متوقّف — كود مسؤول الفصل شغال زي ما هو */
-let adminLockMode = 'account';           /* account | code (كود مسؤول فصل) */
 function adminAuthErr(e){
   const c = (e && e.code) || '';
   if(/invalid-credential|wrong-password|user-not-found|invalid-email|missing-password|missing-email/.test(c)) return 'الإيميل أو الباسورد غلط';
@@ -32956,7 +32956,8 @@ async function doAdminLogin(){
   if(typeof firebase==='undefined' || !firebase.auth){ showToast('خدمة الدخول مش متاحة دلوقتي — اتأكد من النت وجرّب تاني', true); return; }
   if(btn){ btn.disabled = true; btn.textContent = 'بنتحقق…'; }
   try{
-    try{ await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION); }catch(_){}
+    const remember = !!((document.getElementById('admin-remember')||{}).checked);
+    try{ await firebase.auth().setPersistence(remember ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); }catch(_){}
     const cred = await firebase.auth().signInWithEmailAndPassword(em, pw);
     const got = ((cred && cred.user && cred.user.email) || '').toLowerCase();
     if(ADMIN_EMAILS.length && ADMIN_EMAILS.map(x=>String(x).toLowerCase()).indexOf(got)<0){
@@ -32964,7 +32965,7 @@ async function doAdminLogin(){
       throw {code:'auth/invalid-credential'};
     }
     adminFailedAttempts = 0;
-    state.adminUnlocked = true; state.clsOnly = null;
+    state.adminUnlocked = true;
     vibrate(15);
     render();
   }catch(e){
@@ -33008,7 +33009,6 @@ async function saveAdminPasscodeHash(hash){
 function renderAdminLock(){
   const now = Date.now();
   const isLocked = now < adminLockedUntil;
-  const boxes = Array.from({length:ADMIN_PASSCODE_LEN}, (_,i)=>i).map(i=>`<input type="password" class="otp-box admin-otp-box" maxlength="1" inputmode="numeric" autocomplete="off" data-idx="${i}" ${i===0 && !isLocked?'autofocus':''} ${isLocked?'disabled':''} />`).join('');
   const lockMsg = isLocked
     ? `<div class="otp-sub" style="color:var(--danger,#d6473a);margin-top:8px;">محاولات كتير غلط، حاول تاني بعد ${Math.ceil((adminLockedUntil-now)/1000)} ثانية</div>`
     : '';
@@ -33017,20 +33017,6 @@ function renderAdminLock(){
       <button class="icon-btn" data-action="back">${ICO.back}</button>
       <div class="back-title">لوحة المنظمين</div>
     </div>`;
-  if(adminLockMode==='code'){
-    return head + `
-    <div class="card otp-card" style="margin-top:10px;">
-      <div class="otp-lock">🔑</div>
-      <div class="otp-title">دخول مسؤول فصل</div>
-      <div class="otp-sub">أدخل كود الفصل</div>
-      <div class="otp-boxes" id="admin-otp-boxes" dir="ltr">${boxes}</div>
-      <div class="otp-progress-track"><div class="otp-progress-fill" id="admin-otp-progress-fill"></div></div>
-      <input type="hidden" id="admin-pass-input" />
-      ${lockMsg}
-      <button type="button" class="btn btn-primary" id="admin-otp-submit-btn" data-action="submit-admin-pass" style="margin-top:20px;" ${isLocked?'disabled':''}>دخول</button>
-      <button type="button" class="btn btn-ghost" data-action="admin-lock-mode" data-m="account" style="margin-top:10px;width:100%;">← دخول المنظمين بالحساب</button>
-    </div>`;
-  }
   return head + `
     <div class="card otp-card" style="margin-top:10px;">
       <div class="otp-lock">🛡️</div>
@@ -33040,9 +33026,9 @@ function renderAdminLock(){
         <input class="field" id="admin-email" type="email" dir="ltr" autocomplete="username" inputmode="email" placeholder="الإيميل" ${isLocked?'disabled':''} style="text-align:left;" />
         <input class="field" id="admin-password" type="password" dir="ltr" autocomplete="current-password" placeholder="الباسورد" ${isLocked?'disabled':''} style="text-align:left;" />
       </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;justify-content:center;"><input type="checkbox" id="admin-remember" checked /> <span>ثبّت الجهاز ده (مش هيطلب الإيميل تاني)</span></label>
       ${lockMsg}
       <button type="button" class="btn btn-primary" id="admin-login-btn" data-action="submit-admin-login" style="margin-top:18px;width:100%;" ${isLocked?'disabled':''}>دخول</button>
-      <button type="button" class="btn btn-ghost" data-action="admin-lock-mode" data-m="code" style="margin-top:10px;width:100%;font-size:12.5px;">🔑 أنا مسؤول فصل (بالكود)</button>
     </div>
   `;
 }
@@ -33630,10 +33616,11 @@ function clsSeason(S){ /* موسم الترقية: أغسطس لأكتوبر و�
   if(CLS.lastPromo && CLS.lastPromo>=start) return false;
   return ['1','2','3','4'].some(k=>S.byClass[k].n>0);
 }
+let _clsScrubbed = false;
+function clsScrubCodes(){ if(_clsScrubbed || !CLS.loaded) return; _clsScrubbed = true; let d = false; Object.keys(CLS.meta||{}).forEach(k=>{ if(CLS.meta[k] && CLS.meta[k].codeHash){ delete CLS.meta[k].codeHash; d = true; } }); if(d) clsSave(); }
 function renderAdminClassesTab(){
-  clsEnsure();
+  clsEnsure(); clsScrubCodes();
   const S = clsStats();
-  if(state.clsOnly) return renderAdminClassDetail(S, state.clsOnly);
   const sel = state.clsSel;
   if(sel && S.byClass[sel]) return renderAdminClassDetail(S, sel);
   const cur = adminSubGet('cls','home');
@@ -33727,7 +33714,7 @@ function renderClsTrend(S){
     <div class="hint" style="margin-bottom:8px;">مخدومين كانوا بيحضروا كويس وحضورهم آخر 4 أسابيع قل للنص أو أقل مقارنة بالـ4 قبلها.</div>
     ${rk.length ? rk.map(m=>clsCareCard(m)).join('') : adminEmptyState('✅','مفيش حد ظاهر عليه مؤشر انقطاع','الحضور مستقر')}`;
 }
-function clsCareCard(m, ro){
+function clsCareCard(m){
   const c = clsDef(m.cls), done = clsCareDone(m);
   const sev = m.absent ? (m.daysAway>=45?'hi':'mid') : 'low';
   const why = m.absent ? (m.lastTs ? `غايب ${m.daysAway} يوم` : 'ماحضرش خالص') : '📉 حضوره بيقل';
@@ -33774,9 +33761,7 @@ function renderClsTools(S){
       <div style="display:flex;gap:8px;"><input class="field" id="clsm-${c.k}-icon" value="${escapeHtml(c.icon)}" maxlength="4" style="width:70px;text-align:center;" aria-label="أيقونة"/><input type="color" id="clsm-${c.k}-color" value="${/^#[0-9a-f]{6}$/i.test(c.color)?c.color:'#888888'}" style="width:56px;height:46px;border:0;background:none;" aria-label="اللون"/></div>
       <label>الأمين</label><div style="display:flex;gap:8px;"><input class="field" id="clsm-${c.k}-ln" placeholder="الاسم" value="${escapeHtml(m.leaderName||'')}"/><input class="field" id="clsm-${c.k}-lp" placeholder="الرقم" dir="ltr" inputmode="tel" value="${escapeHtml(m.leaderPhone||'')}"/></div>
       <label>الخدام (سطر لكل واحد: الاسم - الرقم)</label><textarea class="field" id="clsm-${c.k}-sv" rows="3" style="resize:vertical;">${escapeHtml(m.servants||'')}</textarea>
-      <label>كود دخول خاص بالفصل (${ADMIN_PASSCODE_LEN} أرقام) ${m.codeHash?'✅ متحدد':''}</label><input class="field" id="clsm-${c.k}-code" placeholder="${m.codeHash?'اكتب كود جديد لتغييره':'اتركه فاضي لو مش عايز'}" dir="ltr" inputmode="numeric" maxlength="${ADMIN_PASSCODE_LEN}"/>
-      <div class="hint">الخادم اللي معاه الكود ده يدخل من نفس شاشة كود المنظمين ويشوف فصله بس (بدون تعديل أو نقل).</div>
-      <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn btn-primary" style="flex:1;margin:0;" data-action="cls-save-meta" data-k="${c.k}">حفظ</button>${m.codeHash?`<button type="button" class="btn btn-ghost" style="margin:0;" data-action="cls-clear-code" data-k="${c.k}">إلغاء الكود</button>`:''}</div>`;
+      <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn btn-primary" style="flex:1;margin:0;" data-action="cls-save-meta" data-k="${c.k}">حفظ</button></div>`;
     return adminCollapse('clsm-'+c.k, c.icon, c.label, m.leaderName?('الأمين: '+escapeHtml(m.leaderName)):'', body, false);
   }).join('');
   return `
@@ -33787,10 +33772,10 @@ function renderClsTools(S){
     ${adminCollapse('clst-log','🕘','سجل التنقلات والتراجع', CLS.log.length?CLS.log.length+' عملية':'', logBody, false)}
     ${adminCollapse('clst-set','⚙️','إعدادات الفصول','أيقونة ولون وأمين وخدام وكود دخول','<div style="margin-top:4px;">'+settings+'</div>', false)}`;
 }
-function renderClsGroups(S, k, b, ro){
+function renderClsGroups(S, k, b){
   const g = CLS.groups[k], has = g && g.list && g.list.length;
   const defN = Math.max(2, Math.min(8, Math.round(b.n/8)||2));
-  const ctl = ro ? '' : `<div class="card" style="margin-bottom:12px;">
+  const ctl = `<div class="card" style="margin-bottom:12px;">
       <div class="admin-session-name" style="margin-bottom:4px;">🪄 ${has?'إعادة توزيع تلقائي':'تقسيم الفصل لمجموعات'}</div>
       <div class="hint" style="margin:0 0 8px;">${b.n>=12 && !has?`الفصل كبير (${b.n}) — الأنسب تقريبًا ${defN} مجموعات. `:''}التوزيع بيخلّي كل مجموعة فيها خليط من المستويات.</div>
       <div style="display:flex;gap:8px;"><div style="flex:0 0 90px;"><label style="margin-top:0;">عدد المجموعات</label><input class="field" id="cls-g-n" type="number" min="2" max="8" value="${has?g.list.length:defN}" inputmode="numeric"/></div>
@@ -33801,11 +33786,11 @@ function renderClsGroups(S, k, b, ro){
   const byG = {}; g.list.forEach(x=>byG[x.id] = []); const un = [];
   b.list.forEach(m=>{ const gid = g.assign[m.id]; if(byG[gid]) byG[gid].push(m); else un.push(m); });
   const opt = cur => `<option value="">— من غير مجموعة —</option>${g.list.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${x.icon} ${escapeHtml(x.name)}</option>`).join('')}`;
-  const memberRow = (m, gid)=>`<div class="cls-gm"><span>${clsAvatar(m,30)}</span><span class="cls-gs-n">${escapeHtml(m.name)}${m.absent?' 🚨':''}</span><small>${m.pts}</small>${ro?'':`<select class="cls-move" data-cls-grp="${escapeHtml(m.id)}" data-k="${k}" aria-label="نقل لمجموعة">${opt(gid)}</select>`}</div>`;
+  const memberRow = (m, gid)=>`<div class="cls-gm"><span>${clsAvatar(m,30)}</span><span class="cls-gs-n">${escapeHtml(m.name)}${m.absent?' 🚨':''}</span><small>${m.pts}</small><select class="cls-move" data-cls-grp="${escapeHtml(m.id)}" data-k="${k}" aria-label="نقل لمجموعة">${opt(gid)}</select></div>`;
   const cards = g.list.map(x=>{
     const ms = byG[x.id].slice().sort((a,c)=>c.pts-a.pts);
     const avgP = ms.length ? Math.round(ms.reduce((a,m)=>a+m.pts,0)/ms.length) : 0, avgA = ms.length ? Math.round(ms.reduce((a,m)=>a+m.rate,0)/ms.length) : 0;
-    return `<div class="card cls-grp" style="--c:${x.color}"><div class="cls-grp-h"><span class="cls-grp-ico">${x.icon}</span><b>${escapeHtml(x.name)}</b>${ro?'':`<button type="button" class="cls-link" data-action="cls-grp-rename" data-k="${k}" data-gid="${x.id}" aria-label="تغيير الاسم">✏️</button>`}<span class="cls-grp-st">${ms.length} · ${avgP} نقطة${S.totalSess?' · '+avgA+'%':''}</span></div>
+    return `<div class="card cls-grp" style="--c:${x.color}"><div class="cls-grp-h"><span class="cls-grp-ico">${x.icon}</span><b>${escapeHtml(x.name)}</b><button type="button" class="cls-link" data-action="cls-grp-rename" data-k="${k}" data-gid="${x.id}" aria-label="تغيير الاسم">✏️</button><span class="cls-grp-st">${ms.length} · ${avgP} نقطة${S.totalSess?' · '+avgA+'%':''}</span></div>
       ${ms.length ? ms.map(m=>memberRow(m,x.id)).join('') : '<div class="hint">فاضية</div>'}</div>`;
   }).join('');
   const unCard = un.length ? `<div class="card cls-grp" style="--c:#8A8A9A"><div class="cls-grp-h"><span class="cls-grp-ico">❔</span><b>من غير مجموعة</b><span class="cls-grp-st">${un.length}</span></div>${un.map(m=>memberRow(m,'')).join('')}</div>` : '';
@@ -33836,7 +33821,6 @@ function clsServantsHtml(k){
   return chips.length ? `<div class="card cls-svs">${chips.join('')}</div>` : '';
 }
 function renderAdminClassDetail(S, k){
-  const ro = !!state.clsOnly;
   const c = clsDef(k), b = S.byClass[k];
   const view = state.clsView==='groups' && k!=='none' ? 'groups' : 'list';
   const sort = state.clsSort || 'pts', onlyAbs = !!state.clsAbsent;
@@ -33859,15 +33843,15 @@ function renderAdminClassDetail(S, k){
           ${S.totalSess?`<span class="cls-bar sm"><i style="width:${m.rate}%"></i></span>`:''}</span>
         <span class="cls-member-pts"><b>${m.pts}</b><small>نقطة${S.totalSess?` · ${m.rate}%`:''}</small></span>`;
     return `<div class="cls-member ${m.absent?'is-absent':''}" data-search="${escapeHtml((m.name+' '+m.id+' '+m.phone).toLowerCase())}">
-      ${ro?'':`<label class="cls-pick"><input type="checkbox" class="cls-chk" value="${escapeHtml(m.id)}"></label>`}
-      ${ro?`<div class="cls-member-main">${inner}</div>`:`<button type="button" class="cls-member-main" data-action="cls-member" data-pid="${escapeHtml(m.id)}">${inner}</button>`}
-      <span class="cls-acts">${call}${careBtn}${ro?'':`<select class="cls-move" data-cls-move="${escapeHtml(m.id)}" aria-label="نقل لفصل">${clsOptions(k,true)}</select>`}</span>
+      <label class="cls-pick"><input type="checkbox" class="cls-chk" value="${escapeHtml(m.id)}"></label>
+      <button type="button" class="cls-member-main" data-action="cls-member" data-pid="${escapeHtml(m.id)}">${inner}</button>
+      <span class="cls-acts">${call}${careBtn}<select class="cls-move" data-cls-move="${escapeHtml(m.id)}" aria-label="نقل لفصل">${clsOptions(k,true)}</select></span>
     </div>`;
   }).join('');
   const spark = (k!=='none' && b.n && S.totalSess) ? `<div class="card" style="margin-bottom:12px;"><div class="admin-session-name" style="margin-bottom:6px;">📈 حضور الفصل — آخر 8 أسابيع</div>${clsLineChart(clsWeekly(S,[k]), 120)}</div>` : '';
   const viewTabs = k!=='none' ? `<div class="cls-seg"><button type="button" class="${view==='list'?'on':''}" data-action="cls-view" data-v="list">📋 قايمة</button><button type="button" class="${view==='groups'?'on':''}" data-action="cls-view" data-v="groups">🧩 مجموعات</button></div>` : '';
   const head = `
-    ${ro?'':`<button type="button" class="admin-back-link" data-action="cls-back">${ICO.back} كل الفصول</button>`}
+    <button type="button" class="admin-back-link" data-action="cls-back">${ICO.back} كل الفصول</button>
     <div class="admin-hero" style="border-color:${c.color}">
       <span class="admin-hub-ico" style="background:${c.color};width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;">${c.icon}</span>
       <div class="admin-hero-body"><div class="admin-hero-name">${c.label}</div><div class="admin-hero-meta"><span class="admin-meta-chip">${b.n} مخدوم</span>${(b.absentN+b.riskN)?`<span class="admin-meta-chip">🚨 ${b.absentN+b.riskN} محتاج افتقاد</span>`:''}</div></div>
@@ -33875,7 +33859,7 @@ function renderAdminClassDetail(S, k){
     ${clsServantsHtml(k)}
     ${adminKpis([{num:b.n,lab:'مخدوم'},{num:b.avgPts,lab:'متوسط النقاط'},{num:S.totalSess?b.avgAtt+'%':'—',lab:'متوسط الحضور'},{num:b.absentN+b.riskN,lab:'محتاجين افتقاد',cls:(b.absentN+b.riskN)?'is-alert':''}])}
     ${viewTabs}`;
-  if(view==='groups') return head + renderClsGroups(S, k, b, ro);
+  if(view==='groups') return head + renderClsGroups(S, k, b);
   return head + `
     ${spark}
     ${podium}
@@ -33883,11 +33867,11 @@ function renderAdminClassDetail(S, k){
     <div class="admin-tabs" style="margin-top:6px;">${chip('pts','🏆 النقاط')}${chip('att','✅ الحضور')}${chip('name','🔤 الاسم')}${chip('age','🎂 السن')}
       <button type="button" class="admin-tab ${onlyAbs?'active':''}" data-action="cls-absent">🚨 محتاجين افتقاد</button></div>
     <input type="text" class="field admin-search-input" data-filter-target=".cls-member" placeholder="🔍 دوّر بالاسم أو الرقم..." style="margin-bottom:10px;" />
-    ${ro?'':`<div class="cls-bulk" id="cls-bulk" hidden>
+    <div class="cls-bulk" id="cls-bulk" hidden>
       <span><b id="cls-bulk-n">0</b> محدد</span>
       <select id="cls-bulk-to" class="cls-move">${clsOptions('',false).replace(`value="${k}"`,`value="${k}" disabled`)}</select>
       <button type="button" class="btn btn-primary" data-action="cls-bulk-move" style="margin:0;padding:8px 14px;">نقل</button>
-    </div>`}
+    </div>
     ${list.length ? `<div class="cls-members">${rows}</div>` : adminEmptyState(onlyAbs?'🎉':'📭', onlyAbs?'مفيش حد محتاج افتقاد':'الفصل فاضي', onlyAbs?'كل المخدومين بيحضروا':'انقل مخدومين ليه من فصول تانية')}
     ${b.n ? `<div class="admin-section-title"><span>📤</span><span>أدوات الفصل</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -33895,19 +33879,6 @@ function renderAdminClassDetail(S, k){
       <button type="button" class="btn btn-outline" style="flex:1;margin:0;" data-action="cls-report" data-k="${k}">🖨️ تقرير PDF</button>
       <button type="button" class="btn btn-outline" style="flex:1;margin:0;" data-action="cls-copy-phones" data-k="${k}">📋 الأرقام</button>
     </div>` : ''}`;
-}
-function renderClsOnlyPage(){
-  clsEnsure();
-  const k = state.clsOnly, S = clsStats();
-  return `<div class="back-row"><button class="icon-btn" data-action="cls-exit" aria-label="خروج">${ICO.back}</button><div class="back-title">لوحة ${escapeHtml(clsDef(k).label)}</div></div>
-    <div class="admin-page-sub" style="margin:-6px 4px 10px;">عرض فقط — تقدر تتواصل مع المخدومين وتسجّل الافتقاد.</div>${renderAdminClassDetail(S, k)}`;
-}
-async function clsTryLogin(hash){
-  await clsLoad();
-  const k = Object.keys(CLS.meta).find(x=>CLS.meta[x] && CLS.meta[x].codeHash===hash);
-  if(!k) return false;
-  state.adminUnlocked = true; state.clsOnly = k; state.clsSel = k; state.adminHub = false; state.adminTab = 'classes';
-  return true;
 }
 /* ---------- العمليات ---------- */
 async function clsApply(changes, label, type){
@@ -33921,7 +33892,6 @@ async function clsApply(changes, label, type){
   return n;
 }
 async function clsMove(ids, k){
-  if(state.clsOnly) return;
   const to = clsToStage(k), changes = [];
   ids.forEach(id=>{ const cp = cpOf(id); if(!cp) return; if(clsOf(id)===k) return; changes.push({id, n:cp.name, from:{stage:cp.stage||'', year:cp.year||''}, to}); });
   if(!changes.length){ showToast('المخدوم أصلًا في الفصل ده'); render(); return; }
@@ -34002,7 +33972,7 @@ document.addEventListener('change', async (e)=>{
   const t = e.target; if(!t || !t.classList) return;
   if(t.dataset && t.dataset.clsMove){ if(t.value) await clsMove([t.dataset.clsMove], t.value); return; }
   if(t.dataset && t.dataset.clsGrp!==undefined && t.dataset.k){
-    if(state.clsOnly) return; const g = CLS.groups[t.dataset.k]; if(!g) return;
+    const g = CLS.groups[t.dataset.k]; if(!g) return;
     if(t.value) g.assign[t.dataset.clsGrp] = t.value; else delete g.assign[t.dataset.clsGrp];
     await clsSave(); render(); return;
   }
@@ -34024,15 +33994,13 @@ document.addEventListener('input', (e)=>{
 /* ---------- موزّع أحداث الفصول ---------- */
 async function clsAction(a, el){
   const d = el.dataset || {};
-  const ro = !!state.clsOnly;
-  if(a==='cls-open'){ if(ro) return; state.adminTab='classes'; state.adminHub=false; state.clsSel=d.k; state.clsAbsent=false; state.clsMsgOpen=false; state.clsWaText=''; render(); try{ window.scrollTo(0,0); }catch(e){} }
-  else if(a==='cls-back'){ if(ro) return; state.clsSel=null; render(); try{ window.scrollTo(0,0); }catch(e){} }
-  else if(a==='cls-exit'){ try{ if(typeof firebase!=='undefined' && firebase.auth) firebase.auth().signOut(); }catch(_){} state.adminUnlocked=false; state.clsOnly=null; state.clsSel=null; render(); }
-  else if(a==='cls-member'){ if(ro) return; state.adminTab='participants'; state.editingParticipantId=d.pid; render(); try{ window.scrollTo(0,0); }catch(e){} }
+  if(a==='cls-open'){ state.adminTab='classes'; state.adminHub=false; state.clsSel=d.k; state.clsAbsent=false; state.clsMsgOpen=false; state.clsWaText=''; render(); try{ window.scrollTo(0,0); }catch(e){} }
+  else if(a==='cls-back'){ state.clsSel=null; render(); try{ window.scrollTo(0,0); }catch(e){} }
+  else if(a==='cls-member'){ state.adminTab='participants'; state.editingParticipantId=d.pid; render(); try{ window.scrollTo(0,0); }catch(e){} }
   else if(a==='cls-view'){ state.clsView=d.v; render(); }
   else if(a==='cls-bd-open'){ state.adminOpen = state.adminOpen || {}; state.adminOpen['cls-bd']=true; render(); setTimeout(()=>{ const e=document.querySelector('[data-k="cls-bd"]'); if(e && e.scrollIntoView) e.scrollIntoView({behavior:'smooth',block:'center'}); },50); }
   else if(a==='cls-grp-make'){
-    if(ro) return; const k = d.k, b = clsStats().byClass[k];
+    const k = d.k, b = clsStats().byClass[k];
     let n = parseInt((document.getElementById('cls-g-n')||{}).value,10); const mode = (document.getElementById('cls-g-mode')||{}).value || 'balance';
     if(!(n>=2)) n = 2; n = Math.min(8, n, Math.max(2,b.n));
     if(b.n<2){ showToast('الفصل صغير على التقسيم', true); return; }
@@ -34046,13 +34014,13 @@ async function clsAction(a, el){
     await clsSave(); showToast('اتوزّع '+b.n+' مخدوم على '+n+' مجموعات'); render();
   }
   else if(a==='cls-grp-clear'){
-    if(ro || !confirm('تحذف تقسيم المجموعات؟ (تقدر تتراجع من السجل)')) return;
+    if(!confirm('تحذف تقسيم المجموعات؟ (تقدر تتراجع من السجل)')) return;
     const k = d.k, prev = CLS.groups[k] ? JSON.parse(JSON.stringify(CLS.groups[k])) : null; delete CLS.groups[k];
     CLS.log.unshift({id:'l'+Date.now(), ts:Date.now(), type:'group', k, prev, label:`حذف مجموعات ${clsDef(k).label}`, ch:[], undone:false});
     await clsSave(); render();
   }
   else if(a==='cls-grp-rename'){
-    if(ro) return; const g = CLS.groups[d.k]; const x = g && g.list.find(y=>y.id===d.gid); if(!x) return;
+    const g = CLS.groups[d.k]; const x = g && g.list.find(y=>y.id===d.gid); if(!x) return;
     const nm = prompt('اسم المجموعة', x.name); if(nm===null || !nm.trim()) return; x.name = nm.trim().slice(0,30); await clsSave(); render();
   }
   else if(a==='cls-sort'){ state.clsSort=d.v; render(); }
@@ -34068,7 +34036,7 @@ async function clsAction(a, el){
   else if(a==='cls-care-f'){ state.clsCareF=d.v; render(); }
   else if(a==='cls-care-done'){
     const note = prompt('ملاحظة عن التواصل (اختياري)', ''); if(note===null) return;
-    await clsSaveCare(d.pid, {at:Date.now(), note:note.trim(), by: ro ? 'servant' : 'admin'}); showToast('اتسجّل التواصل'); render();
+    await clsSaveCare(d.pid, {at:Date.now(), note:note.trim(), by:'admin'}); showToast('اتسجّل التواصل'); render();
   }
   else if(a==='cls-care-undo'){ await clsSaveCare(d.pid, null); render(); }
   else if(a==='cls-bday-all'){
@@ -34097,22 +34065,14 @@ async function clsAction(a, el){
     const m = CLS.meta[k] || (CLS.meta[k] = {});
     const col = (document.getElementById('clsm-'+k+'-color')||{}).value;
     m.icon = g('icon') || ''; if(col) m.color = col; m.leaderName = g('ln'); m.leaderPhone = g('lp'); m.servants = (document.getElementById('clsm-'+k+'-sv')||{value:''}).value.trim();
-    const code = g('code');
-    if(code){
-      if(!new RegExp('^\\d{'+ADMIN_PASSCODE_LEN+'}$').test(code)){ showToast('الكود لازم يكون '+ADMIN_PASSCODE_LEN+' أرقام', true); return; }
-      const h = await sha256Hex(code);
-      if(h===ADMIN_PASSCODE_HASH || Object.keys(CLS.meta).some(x=>x!==k && CLS.meta[x] && CLS.meta[x].codeHash===h)){ showToast('الكود ده مستخدم — اختار كود تاني', true); return; }
-      m.codeHash = h;
-    }
     clsApplyMeta(); await clsSave(); showToast('اتحفظت إعدادات '+clsDef(k).label); render();
   }
-  else if(a==='cls-clear-code'){ const m = CLS.meta[d.k]; if(m){ delete m.codeHash; await clsSave(); showToast('اتلغى الكود'); render(); } }
   else if(a==='cls-msg-toggle'){ state.clsMsgOpen=!state.clsMsgOpen; state.clsWaText=''; render(); }
   else if(a==='cls-msg-tpl'){ state.clsMsgDraft = CLS_TPL[d.v]||''; render(); }
   else if(a==='cls-msg-send' || a==='cls-msg-wa'){
     const ta = document.getElementById('cls-msg-text'), text = ta ? ta.value.trim() : '';
     if(!text){ showToast('اكتب الرسالة الأول', true); return; }
-    const k = state.clsOnly || state.clsSel, b = clsStats().byClass[k];
+    const k = state.clsSel, b = clsStats().byClass[k];
     state.clsMsgDraft = text;
     if(a==='cls-msg-wa'){ const ids = Array.from(document.querySelectorAll('.cls-chk:checked')).map(x=>x.value); state.clsWaIds = ids; state.clsWaText = text; render(); return; }
     const ids = clsSelectedIds(b);
@@ -34395,7 +34355,6 @@ function renderAdminSiblingNav(){
 }
 function renderAdmin(){
   if(!state.adminUnlocked) return renderAdminLock();
-  if(state.clsOnly) return renderClsOnlyPage();
   if(!state.adminHub && ['sessions','pulse','questions','pointcodes'].includes(state.adminTab)) state.adminHub = true;
   if(state.adminHub) return renderAdminHub();
   const tab = state.adminTab;
@@ -35166,7 +35125,6 @@ function render(){
   if(attViewActive()){ attRefresh(); attMaybeAdminInit(); }
   if(state.view==='admin' && state.adminUnlocked && !state.adminHub && state.adminTab==='attendance'){ attDrawAdminQr(); }
   if(state.view==='login'){ attachOtpBoxes(); }
-  if(state.view==='admin' && !state.adminUnlocked && adminLockMode==='code'){ attachAdminOtpBoxes(); }
   if(state.view==='admin' && state.adminTab==='participants'){ attachPhotoCropInputs(); }
   if(state.view==='admin' && state.adminTab==='gallery'){ attachGalleryAdminInputs(); }
   if(state.view==='admin' && (state.adminTab==='stickers' || state.adminTab==='cardshop')){ attachStickerAdminInputs(); }
@@ -38350,9 +38308,7 @@ document.addEventListener('click', (e)=>{
   else if(action==='reset-demo-confirm'){ showConfirmDialog('متأكد إنك عايز تمسح كل بيانات الحضور؟ الخطوة دي مش بترجع.', ()=>{ CHECKINS = {}; saveCheckins(CHECKINS); showToast('تم إعادة تعيين بيانات الحضور'); render(); }); }
   else if(action==='toggle-admin-tools'){ state.adminToolsOpen = !state.adminToolsOpen; render(); }
   else if(action==='reset-demo'){ CHECKINS = {}; saveCheckins(CHECKINS); showToast('تم إعادة تعيين بيانات الحضور'); render(); }
-  else if(action==='submit-admin-pass'){ doAdminUnlock(); }
   else if(action==='submit-admin-login'){ doAdminLogin(); }
-  else if(action==='admin-lock-mode'){ adminLockMode = el.dataset.m==='code' ? 'code' : 'account'; render(); }
   else if(action==='admin-tab'){ state.adminTab = el.dataset.tab; state.editingSessionId = null; state.viewingOpinionId = null; render(); }
   else if(action==='admin-up'){
     const t = state.adminTab;
@@ -38634,6 +38590,8 @@ document.addEventListener('click', (e)=>{
   else if(action==='buy-card-theme'){ doBuyCardTheme(el.dataset.k, el.dataset.price); }
   else if(action==='submit-custom-card'){ doSubmitCustomCard(el.dataset.price); }
   else if(action==='claim-custom-card'){ doClaimCustomCard(); }
+  else if(action==='admin-cc-approve'){ doAdminDecideCustomCard(el.dataset.id, true); }
+  else if(action==='admin-cc-reject'){ doAdminDecideCustomCard(el.dataset.id, false); }
   else if(action==='watch-room'){ enterSpectateRoom(el.dataset.code, el.dataset.game); }
   else if(action==='friend-locked-tap'){ showToast('🔒 اللعب مع صديق مقفول مؤقتًا، هنرجعه قريب بعد التحديث'); }
   else if(action==='open-friend-hub'){ if(isFriendModeLockedForMe()){ showToast('🔒 اللعب مع صديق مقفول مؤقتًا'); return; } state.friendTile = null; state.friendStep = null; go('friend-hub'); }
@@ -38995,6 +38953,39 @@ document.addEventListener('input', (e)=>{
     document.addEventListener(ev, ()=>{ if(pressTimer){ clearTimeout(pressTimer); pressTimer=null; } });
   });
 })();
+/* جهاز الأدمن المعروف (جلسة Firebase محفوظة): بيفتح شاشة الحضور على طول. أي جهاز تاني: لازم إيميل + باسورد. */
+let _adminQuickBusy = false;
+async function adminQuickEntry(){
+  if(_adminQuickBusy) return; _adminQuickBusy = true;
+  let ok = false;
+  try{
+    if(typeof firebase!=='undefined' && firebase.auth){
+      const au = firebase.auth();
+      const u = await new Promise(res=>{
+        let done = false, off = null;
+        const fin = x=>{ if(done) return; done = true; clearTimeout(t); try{ if(off) off(); }catch(_){} res(x); };
+        const t = setTimeout(()=>fin(au.currentUser), 2500);
+        off = au.onAuthStateChanged(x=>fin(x), ()=>fin(null));
+      });
+      if(u){
+        const em = String(u.email||'').toLowerCase();
+        if(!ADMIN_EMAILS.length || ADMIN_EMAILS.map(x=>String(x).toLowerCase()).indexOf(em)>=0){
+          try{ await u.getIdToken(true); ok = true; }   /* بيتأكد من السيرفر إن الحساب لسه شغال */
+          catch(e){ try{ await au.signOut(); }catch(_){} ok = false; }
+        } else { try{ await au.signOut(); }catch(_){} }
+      }
+    }
+  }catch(e){ ok = false; }
+  _adminQuickBusy = false;
+  if(ok){
+    state.adminUnlocked = true; adminFailedAttempts = 0;
+    state.clsSel = null; state.svEdit = null; state.editingParticipantId = null; state.addingParticipant = false;
+    state.attNav = null; state.adminTab = 'attendance'; state.adminHub = false; state.editingSessionId = null; state.adminDayId = null;
+    go('admin');
+  } else {
+    go('admin');
+  }
+}
 (function attachAdminGesture(){
   // Tap the logo 5 times within 2 seconds to open the admin lock screen.
   const TAP_COUNT_NEEDED = 5;
@@ -39014,7 +39005,7 @@ document.addEventListener('input', (e)=>{
     if(tapTimes.length >= TAP_COUNT_NEEDED){
       tapTimes = [];
       vibrate([15,25,15]);
-      go('admin');
+      adminQuickEntry();
     }
   });
 })();
@@ -39692,19 +39683,18 @@ function renderAdminShopCustomSubTab(){
   const list = (CUSTOM_CARD_REQUESTS||[]).slice().sort((a,b)=>b.ts-a.ts);
   if(!list.length) return priceBox + `<div class="empty-note">لسه مفيش طلبات كروت مخصصة</div>`;
   const items = list.map(r=>{
-    const statusLabel = r.status==='pending' ? '⏳ مستني الأدمن' : (r.status==='ready' ? '✅ اترسل — مستني الاستلام' : '🎉 المشارك استلمه');
+    const statusLabel = r.status==='pending' ? '⏳ مستني قرارك' : (r.status==='ready' ? '✅ اتوافق — مستني استلام المشارك' : (r.status==='rejected' ? '✖️ اترفض واترجّعت النقاط' : '🎉 المشارك استلمه'));
     return `<div class="admin-cc-item">
       <div class="admin-cc-row">
         <img class="admin-cc-photo" src="${r.photo}" alt="صورة الطلب" />
         <div style="flex:1;">
           <div style="font-family:'Cairo',sans-serif;font-weight:800;font-size:13px;">${escapeHtml(r.name||r.pid)}</div>
           <div class="hint" style="margin:2px 0 6px;">${statusLabel}</div>
-          ${r.resultImage ? `<img src="${r.resultImage}" alt="التصميم النهائي" style="width:90px;height:56px;object-fit:cover;border-radius:8px;margin-bottom:6px;" />` : ''}
           ${r.status==='pending' ? `
-            <label class="btn btn-primary" style="display:inline-block;text-align:center;cursor:pointer;font-size:11.5px;padding:8px 12px;">
-              📤 ارفع التصميم النهائي وابعته
-              <input type="file" accept="image/*" style="display:none;" data-action-input="admin-cc-upload" data-id="${r.id}" />
-            </label>` : ''}
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn btn-primary" style="flex:1;font-size:12px;padding:9px 10px;" data-action="admin-cc-approve" data-id="${r.id}">✅ موافقة</button>
+              <button type="button" class="btn" style="flex:1;font-size:12px;padding:9px 10px;border:1px solid rgba(255,107,107,.5);color:#FF9A9A;background:rgba(255,107,107,.1);" data-action="admin-cc-reject" data-id="${r.id}">✖️ رفض</button>
+            </div>` : ''}
         </div>
       </div>
     </div>`;
@@ -39779,6 +39769,34 @@ async function doAdminSendCustomCard(reqId, file, inputEl){
   const saved = await saveCustomCardRequestsWithRetry(CUSTOM_CARD_REQUESTS);
   if(saved) showToast('✅ اترسل الكارد المخصص للمشارك');
   else showToast('⚠️ حصلت مشكلة في الحفظ، جرب تاني', true);
+  render();
+}
+async function doAdminDecideCustomCard(reqId, approve){
+  if(!approve && !confirm('رفض الطلب هيرجّع نقاط المشارك لفيزته. متأكد؟')) return;
+  CUSTOM_CARD_REQUESTS = await loadCustomCardRequests();
+  const req = CUSTOM_CARD_REQUESTS.find(r=>r.id===reqId);
+  if(!req || req.status!=='pending'){ showToast('الطلب ده اتراجع قبل كده'); render(); return; }
+  if(approve){
+    req.status = 'ready'; req.resultImage = req.photo; req.resultTs = Date.now();
+  } else {
+    req.status = 'rejected'; req.resultTs = Date.now();
+  }
+  const saved = await saveCustomCardRequestsWithRetry(CUSTOM_CARD_REQUESTS);
+  if(!saved){ showToast('⚠️ حصلت مشكلة في الحفظ، جرب تاني', true); await (async()=>{ CUSTOM_CARD_REQUESTS = await loadCustomCardRequests(); })(); render(); return; }
+  if(approve){
+    try{ pushNotification(req.pid, '🎉 الأدمن وافق على طلب الكارد المخصص — استلمه من متجر الكروت', '🎉'); }catch(e){}
+    showToast('✅ اتوافق على الطلب');
+  } else {
+    const refund = Math.max(0, Number(req.paid!=null ? req.paid : cardTierPrice('custom'))||0);
+    try{
+      WALLET = await loadWallet();
+      WALLET[req.pid] = (WALLET[req.pid]||0) + refund;
+      await saveWallet(WALLET);
+      await logVisaTx([{ pid:req.pid, type:'admin_add', amount:refund, balAfter:(WALLET[req.pid]||0), note:'استرجاع طلب كارد مخصص مرفوض' }]);
+    }catch(e){ showToast('⚠️ الطلب اترفض بس رجوع النقاط فشل — رجّعها يدوي', true); }
+    try{ pushNotification(req.pid, '✖️ الأدمن رفض صورة الكارد المخصص واتردّت '+refund+' نقطة لفيزتك — ابعت صورة تانية', '✖️'); }catch(e){}
+    showToast('✖️ اترفض واترجّعت '+refund+' نقطة');
+  }
   render();
 }
 async function doAdminSetStickerPrice(id, price){
@@ -41698,39 +41716,6 @@ async function doPrintPointCodes(value, sessionId){
   w.document.close();
 }
 
-async function doAdminUnlock(){
-  const input = document.getElementById('admin-pass-input');
-  if(!input) return;
-  if(Date.now() < adminLockedUntil){ render(); return; }
-  const entered = input.value.trim();
-  if(entered.length < ADMIN_PASSCODE_LEN) return;
-  const hash = await sha256Hex(entered);
-  if(ADMIN_ALLOW_LEGACY_CODE && hash === ADMIN_PASSCODE_HASH){
-    adminFailedAttempts = 0;
-    state.adminUnlocked = true; state.clsOnly = null;
-    render();
-  } else if(await clsTryLogin(hash)){
-    adminFailedAttempts = 0;
-    render();
-  } else {
-    adminFailedAttempts++;
-    if(adminFailedAttempts >= ADMIN_LOCKOUT_MAX_ATTEMPTS){
-      adminLockedUntil = Date.now() + ADMIN_LOCKOUT_MS;
-      adminFailedAttempts = 0;
-      showToast('اتقفل الدخول مؤقتًا بسبب محاولات كتير غلط', true);
-      vibrate([30,40,30,40,30]);
-      render();
-      setTimeout(()=>{ if(state.view==='admin' && !state.adminUnlocked) render(); }, ADMIN_LOCKOUT_MS + 200);
-      return;
-    }
-    showToast('كود الفصل غير صحيح', true);
-    vibrate([30,40,30]);
-    const boxes = document.querySelectorAll('.admin-otp-box');
-    boxes.forEach(b=>{ b.value=''; b.classList.remove('filled'); });
-    if(boxes[0]) boxes[0].focus();
-    syncAdminOtpHidden();
-  }
-}
 
 async function doSaveLogistics(pid){
   const g = id => document.getElementById(id);
@@ -42124,64 +42109,7 @@ function fillOtpBoxes(code){
   syncOtpHidden();
   SND.click();
 }
-function syncAdminOtpHidden(){
-  const boxes = document.querySelectorAll('.admin-otp-box');
-  const hidden = document.getElementById('admin-pass-input');
-  if(hidden) hidden.value = Array.from(boxes).map(b=>b.value).join('');
-  updateAdminOtpProgress();
-}
-function updateAdminOtpProgress(){
-  const boxes = document.querySelectorAll('.admin-otp-box');
-  if(!boxes.length) return;
-  const filledCount = Array.from(boxes).filter(b=>b.value).length;
-  const pct = Math.round((filledCount/boxes.length)*100);
-  const fill = document.getElementById('admin-otp-progress-fill');
-  if(fill) fill.style.width = pct+'%';
-  const btn = document.getElementById('admin-otp-submit-btn');
-  const allFilled = filledCount === boxes.length;
-  if(btn) btn.classList.toggle('otp-ready-btn', allFilled);
-  if(allFilled){ doAdminUnlock(); }
-}
-function attachAdminOtpBoxes(){
-  const boxes = document.querySelectorAll('.admin-otp-box');
-  if(!boxes.length) return;
-  boxes.forEach((box, idx)=>{
-    box.addEventListener('input', ()=>{
-      box.value = box.value.replace(/[^0-9]/g,'').slice(0,1);
-      const wasFilled = box.classList.contains('filled');
-      box.classList.toggle('filled', !!box.value);
-      if(box.value && !wasFilled){
-        box.classList.remove('spark');
-        void box.offsetWidth;
-        box.classList.add('spark');
-        SND.click();
-      }
-      syncAdminOtpHidden();
-      if(box.value && idx < boxes.length-1){ boxes[idx+1].focus(); }
-    });
-    box.addEventListener('keydown', (e)=>{
-      if(e.key==='Backspace' && !box.value && idx>0){ boxes[idx-1].focus(); }
-      else if(e.key==='Enter'){ doAdminUnlock(); }
-    });
-    box.addEventListener('paste', (e)=>{
-      e.preventDefault();
-      const text = ((e.clipboardData || window.clipboardData || {}).getData) ? (e.clipboardData || window.clipboardData).getData('text') : '';
-      const digits = String(text||'').replace(/[^0-9]/g,'').split('');
-      if(!digits.length) return;
-      let i = idx;
-      digits.forEach(d=>{
-        if(i>=boxes.length) return;
-        boxes[i].value = d;
-        boxes[i].classList.add('filled');
-        i++;
-      });
-      syncAdminOtpHidden();
-      const lastIdx = Math.min(idx + digits.length, boxes.length) - 1;
-      if(boxes[lastIdx]) boxes[lastIdx].focus();
-    });
-  });
-  updateAdminOtpProgress();
-}
+
 
 /* ---------- حسابات ذاتية: رقم موبايل + باسورد (بنخزّن بصمة مشفّرة بس، مش الرقم ولا الباسورد) ---------- */
 function normalizePhone(v){
@@ -42633,7 +42561,6 @@ document.addEventListener('keydown', (e)=>{
   else if(e.target.id === 'login-phone' || e.target.id === 'login-pass'){ e.preventDefault(); doLogin(); }
   else if(e.target.id === 'signup-pass2'){ e.preventDefault(); doSignup(); }
   else if(e.target.id === 'fallback-code-input'){ e.preventDefault(); doFallbackSubmit(); }
-  else if(e.target.id === 'admin-pass-input'){ e.preventDefault(); doAdminUnlock(); }
 });
 
 /* ============================= PULL TO REFRESH ============================= */
