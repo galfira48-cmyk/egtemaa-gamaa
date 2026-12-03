@@ -18423,7 +18423,8 @@ const PAGE_GUIDES = {
   attendance:{ico:'✅',title:'الحضور',lead:'سجّل حضورك في الاجتماع.',tip:'الحضور بيزوّد نقاطك وحضورك المتتالي.',items:[
     ['📷','مسح الكود','امسح الكود اللي مع المنظمين عشان يتسجّل حضورك.'],
     ['⭐','النقاط','كل حضور بيدّيك نقاط حسب إعدادات المنظمين.'],
-    ['🔥','الحضور المتتالي','كل ما تحضر متتالي زاد رصيد انتظامك.']]},
+    ['🔥','الحضور المتتالي','كل ما تحضر متتالي زاد رصيد انتظامك.'],
+    ['📋','طلب نقاطك','نسيت تسجّل حضورك؟ دوس على زر 📋 تحت على الشمال، اختار الأيام اللي حضرتها وابعت الطلب، والنقاط بتتضاف تلقائيًا لما الأدمن يوافق. الزر بيظهر لفترة محددة من المنظمين.']]},
   'attendance-scan':{ico:'📷',title:'مسح كود الحضور',lead:'وجّه الكاميرا على كود الحضور.',items:[
     ['🎯','ثبّت الكاميرا','خلّي الكود جوه الإطار لحد ما يتقرا.'],
     ['✅','التأكيد','هتظهر رسالة تأكيد أول ما يتسجّل حضورك.']]},
@@ -62524,7 +62525,7 @@ document.addEventListener('click', function(ev){ var el = ev.target.closest && e
     if(/^(splash|login|signup|welcome|admin|game-|room-|watch-)/.test(v)) return false;
     if(state.adminOpen || window.__tourOn) return false;
     if(document.visibilityState!=='visible') return false;
-    if(document.getElementById('glv-promo') || document.getElementById('glv-gift') || document.querySelector('.notif-overlay')) return false;
+    if(document.getElementById('glv-promo') || document.getElementById('glv-newfeat') || document.getElementById('glv-gift') || document.querySelector('.notif-overlay')) return false;
     if(force) return true;
     var st = curState();
     if(st!=='default' && st!=='denied' && st!=='off') return false;
@@ -62627,6 +62628,104 @@ document.addEventListener('click', function(ev){ var el = ev.target.closest && e
       if(eligible()){ okTicks++; if(okTicks>=2){ okTicks = 0; show(); } }
       else okTicks = 0;
     }catch(e){}
+  }, 3500);
+})();
+</script>
+
+<style id="glv-newfeat-css">
+#glv-newfeat .nf-card{position:relative;width:100%;max-width:340px;box-sizing:border-box;border-radius:28px;padding:22px 20px 18px;text-align:center;color:var(--text);overflow:hidden;
+  background:linear-gradient(180deg,var(--surface-2,#1f1b5c),var(--surface,#171449));border:1px solid color-mix(in srgb,var(--gold,#F4B740) 40%,var(--border,rgba(255,255,255,.1)));
+  box-shadow:0 30px 70px rgba(0,0,0,.55),0 0 50px color-mix(in srgb,var(--gold,#F4B740) 16%,transparent);
+  transform:translateY(34px) scale(.9);opacity:0;animation:nfIn .6s cubic-bezier(.2,1.2,.3,1) .05s forwards}
+#glv-newfeat .nf-x{position:absolute;top:10px;left:10px;width:32px;height:32px;border-radius:50%;border:1px solid var(--border,rgba(255,255,255,.12));background:rgba(255,255,255,.05);color:var(--text-muted,#9D9BC4);font-size:19px;line-height:1;cursor:pointer}
+#glv-newfeat .nf-new{display:inline-block;padding:3px 11px;border-radius:99px;font-size:11px;font-weight:900;color:#2a1c00;background:linear-gradient(100deg,#FFE29A,#F4B740);letter-spacing:.3px}
+#glv-newfeat .nf-hero{position:relative;height:104px;display:grid;place-items:center;margin:4px 0 2px}
+#glv-newfeat .nf-hero::before{content:"";position:absolute;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,rgba(244,183,64,.32),transparent 68%)}
+#glv-newfeat .nf-ring{position:absolute;width:64px;height:64px;border-radius:50%;border:2px solid #F4B740;opacity:0;animation:nfRing 2.4s ease-out infinite}
+#glv-newfeat .nf-ring.r2{animation-delay:1.2s}
+#glv-newfeat .nf-fab{position:relative;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:rgba(23,20,73,.9);border:2.5px solid #F4B740;box-shadow:0 8px 22px rgba(0,0,0,.45),0 0 0 5px rgba(244,183,64,.12);animation:nfPulse 2.4s ease-in-out infinite}
+#glv-newfeat .nf-fab svg,#glv-newfeat .nf-mini svg{fill:none;stroke:#FFDE94;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#glv-newfeat .nf-fab svg{width:30px;height:30px}
+#glv-newfeat .nf-card h3{margin:6px 0 4px;font-size:22px;font-weight:900}
+#glv-newfeat .nf-card h3 em{font-style:normal;background:linear-gradient(90deg,#FFE29A,#F4B740);-webkit-background-clip:text;background-clip:text;color:transparent}
+#glv-newfeat .nf-p{margin:0 0 14px;font-size:13.5px;line-height:1.7;color:var(--text-muted,#9D9BC4);font-weight:600}
+#glv-newfeat .nf-steps{list-style:none;margin:0 0 12px;padding:0;text-align:right}
+#glv-newfeat .nf-steps li{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.5;font-weight:700;background:rgba(255,255,255,.045);opacity:0;transform:translateX(16px);animation:nfStep .5s cubic-bezier(.2,1.2,.3,1) forwards}
+#glv-newfeat .nf-steps li:nth-child(1){animation-delay:.5s}#glv-newfeat .nf-steps li:nth-child(2){animation-delay:.7s}#glv-newfeat .nf-steps li:nth-child(3){animation-delay:.9s}
+#glv-newfeat .nf-steps i{flex:0 0 auto;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-style:normal;font-size:12px;font-weight:900;color:#2a1c00;background:linear-gradient(145deg,#FFE29A,#F4B740)}
+#glv-newfeat .nf-steps b{color:#FFDE94}
+#glv-newfeat .nf-mini{display:inline-grid;place-items:center;vertical-align:middle;width:24px;height:24px;margin:0 2px;border-radius:50%;background:rgba(23,20,73,.9);border:1.5px solid #F4B740}
+#glv-newfeat .nf-mini svg{width:13px;height:13px}
+#glv-newfeat .nf-go{display:block;width:100%;border:0;border-radius:16px;padding:14px;font-family:inherit;font-size:15.5px;font-weight:900;color:#2a1c00;cursor:pointer;background:linear-gradient(145deg,#FFE29A,#F4B740);box-shadow:0 10px 24px rgba(244,183,64,.35);transition:transform .1s}
+#glv-newfeat .nf-go:active{transform:scale(.97)}
+#glv-newfeat .nf-later{display:block;margin:10px auto 0;background:none;border:0;color:var(--text-muted,#9D9BC4);font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px 10px}
+@keyframes nfIn{to{transform:none;opacity:1}}
+@keyframes nfStep{to{opacity:1;transform:none}}
+@keyframes nfRing{0%{transform:scale(.9);opacity:.7}100%{transform:scale(1.9);opacity:0}}
+@keyframes nfPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){#glv-newfeat .nf-card,#glv-newfeat .nf-steps li{animation-duration:.01s}#glv-newfeat .nf-ring,#glv-newfeat .nf-fab{animation:none}}
+</style>
+<script id="glv-newfeat-js">
+/* ===== إعلان ميزة «طلب النقاط»: بيظهر مرة واحدة بس لكل مشارك ===== */
+(function(){
+  var KEY = 'glv-nf-pq1';
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  var force = false; try{ force = new URLSearchParams(location.search).has('newfeat'); }catch(e){}
+  function eligible(){
+    if(typeof state==='undefined' || !state || !state.pid) return false;
+    var v = state.view||'';
+    if(/^(splash|login|signup|welcome|admin|game-|room-|watch-)/.test(v)) return false;
+    if(state.adminOpen || state.adminUnlocked || window.__tourOn) return false;
+    if(document.visibilityState!=='visible') return false;
+    if(document.getElementById('glv-newfeat') || document.getElementById('glv-promo') || document.getElementById('glv-gift') || document.querySelector('.notif-overlay,#pq-sent,#pq-done,#pq-rej,#pq-ov,#pq-ap,#bb-guide')) return false;
+    if(force) return true;
+    return lsGet(KEY+'-'+state.pid) !== '1';
+  }
+  function close(){
+    var el = document.getElementById('glv-newfeat'); if(!el) return;
+    el.classList.add('gp-out'); setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 300);
+  }
+  function snd(){
+    try{
+      var C = window.AudioContext||window.webkitAudioContext; if(!C) return;
+      var ctx = window.__glavCtx || (window.__glavCtx = new C()); if(ctx.state==='suspended') ctx.resume();
+      var out; try{ out = (typeof getMasterOut==='function') ? getMasterOut(ctx) : ctx.destination; }catch(e){ out = ctx.destination; }
+      var t = ctx.currentTime;
+      [[659.25,0],[880,.09],[1174.7,.18],[1568,.28]].forEach(function(n){
+        var o = ctx.createOscillator(), g = ctx.createGain(); o.type='triangle'; o.frequency.setValueAtTime(n[0],t+n[1]);
+        g.gain.setValueAtTime(.0001,t+n[1]); g.gain.linearRampToValueAtTime(.1,t+n[1]+.012); g.gain.exponentialRampToValueAtTime(.0001,t+n[1]+.35);
+        o.connect(g); g.connect(out); o.start(t+n[1]); o.stop(t+n[1]+.4);
+      });
+    }catch(e){}
+  }
+  function show(){
+    var d = document.createElement('div'); d.id='glv-newfeat'; d.className='gp-back'; d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true'); d.setAttribute('aria-label','ميزة جديدة: اطلب نقاطك');
+    d.innerHTML =
+    '<div class="nf-card">'+
+      '<button type="button" class="nf-x" aria-label="إغلاق">×</button>'+
+      '<span class="nf-new">✨ جديد</span>'+
+      '<div class="nf-hero"><i class="nf-ring"></i><i class="nf-ring r2"></i><div class="nf-fab"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="6" width="18" height="21" rx="4"/><path d="M12 6V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v1"/><path d="M12 16.5l3 3 5-6"/></svg></div></div>'+
+      '<h3>اطلب <em>نقاطك</em> بنفسك</h3>'+
+      '<p class="nf-p">نسيت تسجّل حضورك؟ ابعت طلب والنقاط توصلك.</p>'+
+      '<ol class="nf-steps">'+
+        '<li><i>1</i><span>من صفحة الحضور دوس على زر <span class="nf-mini"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="6" width="18" height="21" rx="4"/><path d="M12 6V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v1"/><path d="M12 16.5l3 3 5-6"/></svg></span> تحت</span></li>'+
+        '<li><i>2</i><span>اختار الأيام اللي حضرتها وابعت الطلب</span></li>'+
+        '<li><i>3</i><span>النقاط بتتضاف <b>لوحدها</b> لما الأدمن يوافق</span></li>'+
+      '</ol>'+
+      '<button type="button" class="nf-go">جرّبها دلوقتي</button>'+
+      '<button type="button" class="nf-later">فهمت</button>'+
+    '</div>';
+    document.body.appendChild(d);
+    if(!force){ try{ lsSet(KEY+'-'+state.pid,'1'); }catch(e){} }
+    snd();
+    d.querySelector('.nf-x').onclick = d.querySelector('.nf-later').onclick = close;
+    d.addEventListener('click', function(e){ if(e.target===d) close(); });
+    d.querySelector('.nf-go').onclick = function(){ close(); setTimeout(function(){ try{ go('attendance'); }catch(e){} }, 200); };
+  }
+  var ticks = 0;
+  setInterval(function(){
+    try{ if(eligible()){ ticks++; if(ticks>=2){ ticks = 0; show(); } } else ticks = 0; }catch(e){}
   }, 3500);
 })();
 </script>
