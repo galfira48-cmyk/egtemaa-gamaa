@@ -48406,6 +48406,7 @@ function readExtra(p){ return {lastBook:gv(p+'last'), stops:gv(p+'stops'), progr
 function openBkSet(id){
   var e = evt(id); if(!e) return;
   overlay('bk-fm', '<div class="bk-fcard"><button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-ft">⚙️ إعدادات الحجز</div><div class="bk-fs">'+esc(e.title)+'</div>'
+    + '<label class="emp-lab" for="bke-price">💰 السعر</label><input id="bke-price" class="field" maxlength="30" value="'+esc(e.price||'')+'" placeholder="230 ج">'
     + extraFields('bke-', e)
     + '<div class="bk-btns" style="margin-top:12px"><button type="button" class="bk-btn" data-bk="bksave" data-id="'+esc(id)+'">💾 حفظ</button></div></div>');
 }
@@ -49017,7 +49018,7 @@ document.addEventListener('click', function(ev){
   else if(a==='msg') openMsg(id);
   else if(a==='msgsend') sendMsg(id);
   else if(a==='bkset') openBkSet(id);
-  else if(a==='bksave'){ var x0 = readExtra('bke-'), ov0 = el.closest('.bk-ov'); mut(id, function(e){ e.lastBook = x0.lastBook; e.stops = x0.stops; e.program = x0.program; }).then(function(){ if(ov0) ov0.remove(); showToast('اتحفظت إعدادات الحجز ✅'); return refresh(); }); }
+  else if(a==='bksave'){ var x0 = readExtra('bke-'), pr0 = gv('bke-price'), ov0 = el.closest('.bk-ov'); mut(id, function(e){ e.price = pr0; e.lastBook = x0.lastBook; e.stops = x0.stops; e.program = x0.program; }).then(function(){ if(ov0) ov0.remove(); showToast('اتحفظت إعدادات الحجز ✅'); return refresh(); }); }
   else if(a==='leavewait') mut(id, function(e){ if(e.wait) delete e.wait[state.pid]; if(e.wi) delete e.wi[state.pid]; }).then(refresh);
   else if(a==='add') addEvent();
   else if(a==='addcat') addCat();
@@ -49079,7 +49080,7 @@ var khShown = false, khBusy = false;
 async function khSeed(){
   if(!state.adminUnlocked) return false;
   try{
-    var flag = await jg(KH_SEED, null); if(flag && flag.v>=4) return true;
+    var flag = await jg(KH_SEED, null); if(flag && flag.v>=5) return true;
     var coverNeeded = !(flag && flag.v>=2);
     var made = false, exists = false;
     await ju(KEY, function(o){
@@ -49089,6 +49090,7 @@ async function khSeed(){
         exists = true;
         if(!cur.dest) cur.dest = 'دير درنكة — أسيوط';
         cur.askInfo = true;
+        if(!cur.price) cur.price = '230 ج';
         if(cur.place==='التجمع في الكنيسة — الرحلة إلى أسيوط') cur.place = 'الكنيسة (مكان التجمع)';
         if(/الرحلة|رحلة لتسبحة كيهك في أسيوط/.test(cur.desc||'') && /في أسيوط مع/.test(cur.desc||'')) cur.desc = 'رحلة لتسبحة كيهك في دير درنكة بأسيوط مع نيافة الأنبا يؤانس. التجمع الساعة 3 العصر في الكنيسة.';
         return o;
@@ -49096,13 +49098,13 @@ async function khSeed(){
       if(flag) return o;   /* اتعملت قبل كده واتمسحت — منرجّعهاش */
       var c = o.cats.filter(function(x){ return x.id==='c_trip'; })[0] || o.cats[0]; if(!c) return o;
       o.events.push({id:KH_ID, cat:c.id, title:'رحلة أسيوط لتسبحة كيهك', date:'2026-12-10', time:'15:00',
-        place:'الكنيسة (مكان التجمع)', maps:'', dest:'دير درنكة — أسيوط', destMaps:'', price:'',
+        place:'الكنيسة (مكان التجمع)', maps:'', dest:'دير درنكة — أسيوط', destMaps:'', price:'230 ج',
         desc:'رحلة لتسبحة كيهك في دير درنكة بأسيوط مع نيافة الأنبا يؤانس. التجمع الساعة 3 العصر في الكنيسة.',
         cap:32, deposit:0, askInfo:true, status:'open', at:Date.now(), res:{}, wait:{}, att:{}, lastBook:'', stops:'', program:''});
       made = true; return o;
     });
     if(made || (exists && coverNeeded)){ await saveImgs(KH_ID, function(o){ o.cover = KH_POSTER; o.photos = o.photos || []; }); }
-    await window.storage.set(KH_SEED, JSON.stringify({ts:Date.now(), made:made, v:4}), true);
+    await window.storage.set(KH_SEED, JSON.stringify({ts:Date.now(), made:made, v:5}), true);
     if(made || exists){ if(made) showToast('اتجهّزت رحلة أسيوط في «احجز الآن» 🎟️'); await load(true); try{ render(); }catch(_){} }
     return true;
   }catch(e){ console.error('kiahk seed', e); return false; }
@@ -49275,6 +49277,7 @@ function khHomeCard(pid){
       +   '<div class="kh-hc-img"'+(cov && cov!==KH_POSTER ? ' style="background-image:url('+cov+')"' : '')+'></div>'
       +   '<div class="kh-hc-b"><b>'+esc(e.title)+'</b>'
       +     '<small>🏛️ '+esc(e.dest||'أسيوط')+'</small>'
+      +     (e.price ? '<small>💰 السعر: '+esc(e.price)+'</small>' : '')
       +     '<small>📅 '+esc(longDate(e))+(e.time ? ' · ⏰ '+esc(timeTxt(e)) : '')+'</small>'
       +     '<span class="kh-hc-seats'+(hot?' hot':'')+'">'+seats+'</span>'
       +     (isFinite(left) && +e.cap>0 ? '<span class="kh-hc-bar'+(hot?' hot':'')+'"><i style="width:'+Math.min(100, Math.round(booked(e)/e.cap*100))+'%"></i></span>' : '')
@@ -49310,7 +49313,7 @@ function khShow(e){
   var o = document.createElement('div'); o.id = 'kh-ov';
   o.innerHTML = sp + '<button type="button" class="kh-x" aria-label="إغلاق">✕</button>'
     + '<div class="kh-card"><img src="'+KH_POSTER+'" alt="رحلة أسيوط لتسبحة كيهك"><div class="kh-shine"></div><button type="button" class="kh-cta" aria-label="احجز الآن"></button></div>'
-    + '<div class="kh-info">🏛️ '+esc(e.dest||'أسيوط')+' · ⏰ التجمع الساعة 3 في الكنيسة · 🪑 '+(full ? 'المقاعد خلصت — الضغط هيدخلك قايمة الانتظار' : (isFinite(left) ? 'باقي '+left+' من '+e.cap+' مقعد' : e.cap+' مقعد'))+'</div>';
+    + '<div class="kh-info">🏛️ '+esc(e.dest||'أسيوط')+' · ⏰ التجمع الساعة 3 في الكنيسة · '+(e.price ? '💰 '+esc(e.price)+' · ' : '')+'🪑 '+(full ? 'المقاعد خلصت — الضغط هيدخلك قايمة الانتظار' : (isFinite(left) ? 'باقي '+left+' من '+e.cap+' مقعد' : e.cap+' مقعد'))+'</div>';
   o.addEventListener('click', function(ev){ var t = ev.target; if(t.classList.contains('kh-x') || t===o){ khClose(); return; } if(t.closest && t.closest('.kh-card')) khOpenBook(); });
   document.body.appendChild(o);
 }
