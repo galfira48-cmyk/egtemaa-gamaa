@@ -48286,6 +48286,8 @@ function khSavedPush(x){ try{
   s.names = up(s.names, x.name, 5); s.phones = up(s.phones, x.phone, 5);
   (x.guests||[]).slice().reverse().forEach(function(g){ s.guests = up(s.guests, g, 10); });
   localStorage.setItem(KHS_KEY, JSON.stringify(s)); }catch(_){} }
+/* رقم التليفون من حساب المشارك نفسه */
+function khAccPhone(pid){ try{ var ex = (typeof PROFILE_EXTRA!=='undefined' && PROFILE_EXTRA[pid]) || {}, cp = (typeof cpOf==='function' && cpOf(pid)) || {}; return khPhone(ex.phone || cp.phone || ''); }catch(_){ return ''; } }
 function khReady(pid){
   var names = [], phones = [], push = function(a, v){ v = String(v||'').trim(); if(v && a.indexOf(v)<0) a.push(v); };
   try{ var n = pname(pid); if(n && n!==String(pid)) push(names, n); }catch(_){}
@@ -48326,14 +48328,16 @@ function openBookForm(id, mode, edit){
   if(!edit){
     if(isPast(e)){ showToast('الفعالية خلصت', true); return; }
     if(isClosed(e)){ showToast(deadlinePassed(e) ? 'انتهى موعد الحجز' : 'الحجز مقفول', true); return; }
-    if(!stopsOf(e).length && !e.askInfo){ if(mode==='wait') return joinWait(id); return book(id, mode||undefined); }
+    if(!stopsOf(e).length){   /* حجز مباشر من غير شاشة بيانات */
+      var qx; if(e.askInfo){ qx = {name:pname(pid), phone:khAccPhone(pid), guests:[]}; }
+      if(mode==='wait') return joinWait(id, qx); return book(id, mode||undefined, qx); }
   }
   var st = stopsOf(e), k = cat(e.cat), im = imgs(e.id), cur = r ? (r.stop||'') : '';
   var ttl = edit ? 'تعديل حجزك' : (mode==='wait' ? 'قايمة الانتظار' : 'احجز مكانك');
   var bg = im.cover ? 'background-image:url('+im.cover+')' : 'background:'+((k&&k.color)||PALETTE[0]);
   var lf = seatsLeft(e), INFO = '';
   if(e.askInfo){
-    var rd = khReady(pid), curName = r?(r.name||''):'', curPhone = r?(r.phone||''):'', curG = r?gOf(r):[];
+    var rd = khReady(pid), curName = r?(r.name||''):'', curPhone = (r && r.phone) || khAccPhone(pid), curG = r?gOf(r):[];
     var gsug = rd.guests.filter(function(v){ return curG.indexOf(v)<0; });
     INFO = '<label class="bkq-f"><i>👤</i><span>اسمك (اكتبه بإيدك أو اختار من اللي تحت)</span><input class="field" id="bkf-name" type="text" maxlength="60" placeholder="الاسم الثلاثي" value="'+esc(curName)+'"></label>'
       + khSugRow('bkf-name', rd.names, curName, 'bffill')
@@ -48621,7 +48625,7 @@ function evAdmin(e){
     var r = R(e, pid), came = (e.att||{})[pid];
     var badges = (d ? (r.paid ? '<em class="bk-b ok">💳 '+(r.via==='visa'?'فيزا':'كاش')+'</em>' : '<em class="bk-b wn">⏳ عربون</em>') : '')
       + (came ? '<em class="bk-b ok">✅ حضر</em>' : '') + (r.via==='wait' ? '<em class="bk-b">من الانتظار</em>' : '') + (r.stop ? '<em class="bk-b">🚌 '+esc(r.stop)+'</em>' : '');
-    return '<div class="bk-row"><div class="bk-who">'+av(person(pid))+'<div><b>'+esc(pname(pid))+(r.name && r.name!==pname(pid) ? ' — '+esc(r.name) : '')+'</b>'+(r.phone ? '<div style="font-size:12px;opacity:.9;"><a href="tel:'+esc(r.phone)+'" dir="ltr">📞 '+esc(r.phone)+'</a></div>' : '')+(gOf(r).length ? '<div style="font-size:12px;opacity:.9;">👥 +'+gOf(r).length+': '+esc(gOf(r).join('، '))+'</div>' : '')+'<div class="bk-bs">'+badges+'<code>'+tcode(e.id,pid)+'</code></div>'+(r.note ? '<div style="margin-top:3px;font-size:11.5px;opacity:.75">📝 '+esc(r.note)+'</div>' : '')+'</div></div><div class="bk-ra">'
+    return '<div class="bk-row"><div class="bk-who">'+av(person(pid))+'<div><b>'+esc(pname(pid))+(r.name && r.name!==pname(pid) ? ' — '+esc(r.name) : '')+'</b>'+((r.phone||khAccPhone(pid)) ? '<div style="font-size:12px;opacity:.9;"><a href="tel:'+esc(r.phone||khAccPhone(pid))+'" dir="ltr">📞 '+esc(r.phone||khAccPhone(pid))+'</a></div>' : '')+(gOf(r).length ? '<div style="font-size:12px;opacity:.9;">👥 +'+gOf(r).length+': '+esc(gOf(r).join('، '))+'</div>' : '')+'<div class="bk-bs">'+badges+'<code>'+tcode(e.id,pid)+'</code></div>'+(r.note ? '<div style="margin-top:3px;font-size:11.5px;opacity:.75">📝 '+esc(r.note)+'</div>' : '')+'</div></div><div class="bk-ra">'
       + (d && !r.paid ? '<button type="button" class="bk-mini" data-bk="markpaid" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'" title="تأكيد استلام العربون كاش">💵</button>' : '')
       + '<button type="button" class="bk-mini" data-bk="att" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'" title="تسجيل/إلغاء الحضور">'+(came?'↩︎':'✅')+'</button>'
       + '<button type="button" class="bk-x" data-bk="kick" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'" title="شيله من الحجز">✕</button></div></div>';
@@ -48801,7 +48805,7 @@ async function book(id, mode, ex){
     try{ SND.coinChime(); }catch(_){}
     showToast('اتحجز مكانك ✅ 🎉');
     try{ pushNotification(pid, 'اتأكد حجزك في «'+e0.title+'» 🎟️'+(e0.date?' — '+longDate(e0):'')+(d&&!paid?' — لسه العربون ('+d+' نقطة)':''), '🎟️'); }catch(_){}
-    render(); setTimeout(function(){ openTicket(id); }, 250); return;
+    render(); return;
   }
   showToast(msgs[res]||'حصلت مشكلة', true); render();
 }
@@ -49042,7 +49046,7 @@ document.addEventListener('click', function(ev){
   else if(a==='remind'){ var e4 = evt(id); if(!e4) return; var ks = Object.keys(e4.res||{}); if(!ks.length){ showToast('مفيش محجوزين', true); return; }
     ks.forEach(function(p){ var rr = R(e4, p); pushNotification(p, '⏰ تذكير: «'+e4.title+'» '+(whenTxt(e4)||longDate(e4))+(e4.time?' الساعة '+timeTxt(e4):'')+(e4.place?' — 📍 '+e4.place:'')+(dep(e4)&&!rr.paid?' — متنساش العربون ('+dep(e4)+' نقطة)':''), '⏰'); });
     showToast('اتبعت التذكير لـ '+ks.length+' مشارك 🔔'); }
-  else if(a==='copy'){ var e2 = evt(id); if(!e2) return; var names = Object.keys(e2.res||{}).map(function(k,i){ var rr = R(e2,k); return (i+1)+'. '+(rr.name||pname(k))+(rr.phone?' ('+rr.phone+')':'')+(gOf(rr).length?' + '+gOf(rr).join('، '):'')+(dep(e2)?(rr.paid?' ✅':' ⏳'):''); });
+  else if(a==='copy'){ var e2 = evt(id); if(!e2) return; var names = Object.keys(e2.res||{}).map(function(k,i){ var rr = R(e2,k); return (i+1)+'. '+(rr.name||pname(k))+((rr.phone||khAccPhone(k))?' ('+(rr.phone||khAccPhone(k))+')':'')+(gOf(rr).length?' + '+gOf(rr).join('، '):'')+(dep(e2)?(rr.paid?' ✅':' ⏳'):''); });
     var txt = '🎟️ '+e2.title+'\n'+longDate(e2)+(e2.time?' — '+timeTxt(e2):'')+'\nالمحجوزين ('+names.length+'):\n'+names.join('\n');
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function(){ showToast('اتنسخت القايمة — الصقها في واتساب'); }).catch(function(){ showToast('معرفتش أنسخ', true); }); }
   else if(a==='edest'){
@@ -49121,10 +49125,7 @@ setInterval(khSeedTick, 4000); setTimeout(khSeedTick, 1500);
 function khClose(){ var o = document.getElementById('kh-ov'); if(o) o.remove(); }
 function khOpenBook(){
   var e = B.events.filter(function(x){ return x.id===KH_ID; })[0]; khClose(); if(!e) return;
-  var full = isFinite(seatsLeft(e)) && seatsLeft(e)<=0;
   state.bkCat = e.cat; state.bkEv = e.id; try{ go('book'); }catch(_){ render(); } try{ window.scrollTo(0,0); }catch(_){}
-  /* ندخّله صفحة الرحلة الأول، وبعدها الحجز بيتنفّذ (أو قايمة الانتظار لو المقاعد خلصت) */
-  setTimeout(function(){ try{ if(!R(e, state.pid)) openBookForm(e.id, full ? 'wait' : undefined); }catch(err){ console.error('kiahk book', err); } }, 650);
 }
 /* ===== الشاشة الرئيسية: خانة «إعلان هام» تحت كارت الآية — كارت حجز رحلة أسيوط ===== */
 /* ===== قايمة الركاب + تسجيل الركوب (لكل شخص حتى المرافقين) ===== */
@@ -49136,8 +49137,8 @@ function mfPeople(e){
     .sort(function(x, y){ return (+x.r.ts||0) - (+y.r.ts||0); })
     .forEach(function(it){
       var r = it.r, nm = (r.name && r.name.trim()) || pname(it.pid), k = mfKey(it.pid);
-      out.push({key:k, pid:it.pid, name:nm, phone:r.phone||'', guestOf:'', stop:r.stop||'', boarded:!!b[k]});
-      gOf(r).forEach(function(g){ var gk = mfKey(it.pid, g); out.push({key:gk, pid:it.pid, name:g, phone:r.phone||'', guestOf:nm, stop:r.stop||'', boarded:!!b[gk]}); });
+      out.push({key:k, pid:it.pid, name:nm, phone:r.phone||khAccPhone(it.pid), guestOf:'', stop:r.stop||'', boarded:!!b[k]});
+      gOf(r).forEach(function(g){ var gk = mfKey(it.pid, g); out.push({key:gk, pid:it.pid, name:g, phone:r.phone||khAccPhone(it.pid), guestOf:nm, stop:r.stop||'', boarded:!!b[gk]}); });
     });
   return out;
 }
