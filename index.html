@@ -64192,7 +64192,13 @@ function tabsBar(){
 }
 function bar(pct){ return '<div class="sec-bar-track"><i style="width:'+Math.max(0, Math.min(100, pct))+'%"></i></div>'; }
 function empty(ico, t, h){ return '<div class="sec-empty"><div class="sec-empty-ico">'+ico+'</div><b>'+t+'</b>'+(h?'<small>'+h+'</small>':'')+'</div>'; }
-function kpis(cells){ return '<div class="sec-kpis">'+cells.map(function(c){ return '<div class="sec-kpi"><b>'+c[0]+'</b><small>'+c[1]+'</small></div>'; }).join('')+'</div>'; }
+function kpis(cells){
+  var g4 = cells.length===4 && cells.every(function(c){ return c[2]; });
+  return '<div class="sec-kpis'+(g4?' g4':'')+'">'+cells.map(function(c){
+    return g4 ? '<div class="sec-kpi"><span class="ki">'+c[2]+'</span><span class="kt"><b>'+c[0]+'</b><small>'+c[1]+'</small></span></div>'
+              : '<div class="sec-kpi"><b>'+c[0]+'</b><small>'+c[1]+'</small></div>';
+  }).join('')+'</div>';
+}
 function clsChips(P){
   if(typeof CLS_DEFS==='undefined') return '';
   var cnt = {}; P.forEach(function(p){ cnt[p.cls] = (cnt[p.cls]||0)+1; });
@@ -64225,7 +64231,7 @@ function tHome(P){
   var S = P.S, total = P.reduce(function(s,p){ return s+p.pts; }, 0);
   var up = D.ev.events.filter(function(e){ return !evPast(e); }).sort(function(a,b){ return evTs(a)-evTs(b); });
   var bookers = up.reduce(function(s,e){ return s+resOf(e).length; }, 0);
-  var out = kpis([[ar(P.length),'مخدوم'],[ar(total),'إجمالي النقاط'],[ar(up.length),'فعالية جاية'],[ar(bookers),'حجز جاي']]);
+  var out = kpis([[ar(P.length),'مخدوم','👥'],[ar(total),'إجمالي النقاط','⭐'],[ar(up.length),'فعالية جاية','🎟️'],[ar(bookers),'حجز جاي','🪑']]);
 
   out += '<div class="sec-h">🏆 أعلى ٣ في النقاط</div>';
   out += P.length ? '<div class="sec-list">'+P.slice(0,3).map(function(p){ return personRow(p, 'rank', P.length); }).join('')+'</div>'
@@ -64374,7 +64380,7 @@ function secBody(sec){
   NM = {}; PARTICIPANTS.forEach(function(p){ NM[String(p.id)] = p.name; });
   var P = people();
   var body = U.tab==='people' ? tPeople(P) : U.tab==='rank' ? tRank(P) : U.tab==='book' ? tBook() : U.tab==='att' ? tAtt(P) : tHome(P) + adminCard();
-  return toolbar(sec) + tabsBar() + body;
+  return toolbar(sec) + body;
 }
 function secPage(){ return '<div class="sec-wrap">'+secBody(true)+'</div>'; }
 
@@ -64493,6 +64499,45 @@ document.addEventListener('click', function(e){
   else if(a==='delcfg') saveCfg(true);
   else if(a==='copy'){ var t = U.copy[d.k]; if(t) copyText(t).then(function(ok){ showToast(ok ? 'اتنسخت ✅' : 'معرفتش أنسخ', !ok); }); }
 });
+/* ---------- شريط التنقل الثابت من تحت ---------- */
+var NAV = [['home','🏠','الرئيسية'],['people','👥','المخدومين'],['rank','🏆','الترتيب'],['book','🎟️','الحجوزات'],['att','✅','الحضور']];
+function navSync(){
+  var el = document.getElementById('sec-nav'), show = false;
+  try{ show = onPage(); }catch(e){}
+  if(!show){ if(el) el.remove(); return; }
+  if(!el){
+    el = document.createElement('nav'); el.id = 'sec-nav'; el.className = 'sec-nav'; el.setAttribute('aria-label','تنقل أمين الاجتماع');
+    document.body.appendChild(el);
+  }
+  if(el.dataset.t !== U.tab){
+    el.dataset.t = U.tab;
+    el.innerHTML = NAV.map(function(n){
+      return '<button type="button" class="sec-nav-b'+(U.tab===n[0]?' on':'')+'" data-sec="tab" data-v="'+n[0]+'"'+(U.tab===n[0]?' aria-current="page"':'')+'><i>'+n[1]+'</i><span>'+n[2]+'</span></button>';
+    }).join('');
+  }
+}
+var _rn = window.render;
+if(typeof _rn==='function'){
+  window.render = function(){ var r = _rn.apply(this, arguments); try{ navSync(); }catch(e){} return r; };
+}
+setInterval(function(){ try{ navSync(); }catch(e){} }, 1000);
+var ns = document.createElement('style');
+ns.textContent = [
+'.sec-nav{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:520px;z-index:900;display:flex;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg,#14123f);background:color-mix(in srgb, var(--bg,#14123f) 90%, transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--border);box-shadow:0 -10px 30px -12px rgba(0,0,0,.55)}',
+'.sec-nav-b{all:unset;box-sizing:border-box;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;border-radius:14px;color:var(--text-muted);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,color .15s}',
+'.sec-nav-b i{font-style:normal;font-size:20px;line-height:1;filter:grayscale(.55);opacity:.8;transition:transform .15s}',
+'.sec-nav-b span{font:700 10.5px Cairo,sans-serif;white-space:nowrap}',
+'.sec-nav-b:active{transform:scale(.95)}',
+'.sec-nav-b.on{background:var(--gold-2);color:#2a1d00}',
+'.sec-nav-b.on i{filter:none;opacity:1;transform:translateY(-1px) scale(1.08)}',
+'.sec-kpis.g4{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:transparent;border:none;padding:0}',
+'.sec-kpis.g4 .sec-kpi{display:flex;align-items:center;gap:10px;text-align:start;border:1px solid var(--border);background:var(--a-card-bg,var(--bg-2));border-radius:16px;padding:12px}',
+'.sec-kpis.g4 .sec-kpi:first-child{border:1px solid var(--border)}',
+'.sec-kpis.g4 .ki{flex:0 0 38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;background:var(--bg-2);border:1px solid var(--border)}',
+'.sec-kpis.g4 .kt{min-width:0}',
+'.sec-kpis.g4 .kt b{display:block}'
+].join('\n');
+document.head.appendChild(ns);
 /* ---------- اختيار الدخول: حسابي / أمين الاجتماع ---------- */
 var CHOSEN = {pid:null, ts:0}, WANT = {pid:null, ts:0};
 function up(c){ return String(c==null?'':c).trim().toUpperCase(); }
@@ -64611,7 +64656,7 @@ setInterval(function(){
 /* ---------- تنسيق ---------- */
 var st = document.createElement('style');
 st.textContent = [
-'.sec-wrap{padding:8px 0 34px}',
+'.sec-wrap{padding:8px 0 118px}',
 '.sec-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}',
 '.sec-who{display:flex;align-items:center;gap:10px;min-width:0}',
 '.sec-who-ico{flex:0 0 auto;width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:21px;background:linear-gradient(145deg,#F4B740,#FF6A88)}',
