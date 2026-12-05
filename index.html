@@ -32507,6 +32507,18 @@ function stopReactPolling(){ if(reactPollInterval){ clearInterval(reactPollInter
 function renderSettingsPage(){
   const p = PARTICIPANTS.find(x=>x.id===state.pid);
   const extra = myExtra(p.id);
+  const mp = musicPrefs();
+  const night = extra.mode!=='light';
+  let pst = 'unsupported'; try{ pst = window.glvPushState ? window.glvPushState() : 'unsupported'; }catch(e){}
+  const sub = 'display:block;font-size:11px;color:var(--text-muted);font-weight:600;margin-top:2px;line-height:1.5;';
+  const row = (lab, hint, ctl)=>`<div class="settings-row"><div style="min-width:0"><span style="font-weight:800;font-size:13px;">${lab}</span>${hint?`<small style="${sub}">${hint}</small>`:''}</div>${ctl||''}</div>`;
+  /* ---- الإشعارات: الحالة الفعلية من glvPushState ---- */
+  let pushRow;
+  if(pst==='on') pushRow = row('🔔 إشعارات الموبايل','مفعّلة — بتوصلك التنبيهات حتى لو الموقع مقفول',`<button type="button" class="switch on" data-action="push-disable" aria-label="إيقاف الإشعارات"></button>`);
+  else if(pst==='off') pushRow = row('🔕 إشعارات الموبايل','متوقفة على الجهاز ده',`<button type="button" class="switch" data-action="push-enable" aria-label="تفعيل الإشعارات"></button>`);
+  else if(pst==='denied') pushRow = row('🔕 إشعارات الموبايل','مقفولة من المتصفح — افتح إعدادات المتصفح ← إعدادات الموقع ← الإشعارات ← سماح','');
+  else if(pst==='unsupported') pushRow = row('📲 إشعارات الموبايل','عشان توصلك: ثبّت الموقع على الشاشة الرئيسية من قسم «تثبيت التطبيق» تحت وافتحه منها','');
+  else pushRow = row('🔔 إشعارات الموبايل','فعّلها عشان توصلك رسائل الاجتماع وتنبيه فتح الحضور',`<button type="button" class="switch" data-action="push-enable" aria-label="تفعيل الإشعارات"></button>`);
   return `
     <div class="back-row">
       <button class="icon-btn" data-action="back">${ICO.back}</button>
@@ -32515,34 +32527,64 @@ function renderSettingsPage(){
     <div class="opinion-hero">
       <div class="opinion-hero-ico">⚙️</div>
       <div class="opinion-hero-title">${tr('settings_title')}</div>
-      <div class="opinion-hero-sub">الصوت، التذكيرات، والبيانات</div>
+      <div class="opinion-hero-sub">حسابي، الإشعارات، المظهر، والخصوصية</div>
     </div>
-    <div class="section-title">${tr('settings_music')}</div>
+
+    <div class="section-title">👤 حسابي</div>
     <div class="card">
-      <div class="settings-row">
-        <span>${tr('settings_music_toggle')}</span>
-        <button type="button" class="switch ${musicPrefs().on?'on':''}" data-action="toggle-music"></button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+        <div style="min-width:0"><div style="font-weight:800;font-size:14px;">${escapeHtml(p.name)}</div>
+        <small style="${sub}">كودك: #${escapeHtml(String(p.id))}</small></div>
       </div>
-      <div style="margin-top:14px;${musicPrefs().on?'':'opacity:.4;pointer-events:none;'}">
-        <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-muted);margin-bottom:6px;">
-          <span>${tr('settings_volume')}</span><span>${Math.round(musicPrefs().volume*100)}%</span>
-        </div>
-        <input type="range" id="music-volume-slider" min="0" max="1" step="0.01" value="${musicPrefs().volume}" style="width:100%;accent-color:var(--teal);">
-      </div>
+      <button type="button" class="btn btn-ghost" data-action="edit-my-profile">✏️ تعديل بياناتي (الاسم، الصورة، تاريخ الميلاد)</button>
     </div>
     ${upinSettingsCard(p.id)}
+
+    <div class="section-title">🔔 الإشعارات</div>
+    <div class="card">${pushRow}</div>
+
+    <div class="section-title">🎨 المظهر والصوت</div>
+    <div class="card">
+      ${row(night?'🌙 الوضع الليلي':'☀️ الوضع النهاري','بدّل بين الشكلين حسب راحة عينك',`<button type="button" class="switch ${night?'on':''}" data-action="toggle-theme" aria-label="تبديل الوضع"></button>`)}
+      <div class="settings-row">
+        <span>${tr('settings_music_toggle')}</span>
+        <button type="button" class="switch ${mp.on?'on':''}" data-action="toggle-music" aria-label="موسيقى الخلفية"></button>
+      </div>
+      <div style="margin-top:14px;${mp.on?'':'opacity:.4;pointer-events:none;'}">
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-muted);margin-bottom:6px;">
+          <span>${tr('settings_volume')}</span><span>${Math.round(mp.volume*100)}%</span>
+        </div>
+        <input type="range" id="music-volume-slider" min="0" max="1" step="0.01" value="${mp.volume}" style="width:100%;accent-color:var(--teal);">
+      </div>
+    </div>
+
+    <div class="section-title">🔒 الخصوصية</div>
+    <div class="card">
+      <label class="sx-set" style="border-bottom:none;padding-bottom:0;">
+        <div><b>إخفاء اسمي وصورتي من لوحة الشرف</b><small>هيظهر اسمك لزمايلك «زميل» بس</small></div>
+        <input type="checkbox" class="sx-chk" data-sx-hide="1" ${extra.sxHide?'checked':''}>
+      </label>
+    </div>
+
     <div class="section-title">📲 تثبيت التطبيق</div>
     ${window.pwaInstallTile?window.pwaInstallTile():''}
+
     <div class="section-title">${tr('settings_data')}</div>
     <div class="card">
       <button type="button" class="btn btn-ghost" data-action="export-pdf">${ICO.download} ${tr('settings_export_pdf')}</button>
     </div>
-    <div class="section-title">${tr('settings_report')}</div>
-    <div class="card report-box">
+
+    <div class="section-title">💬 مساعدة ودعم</div>
+    <div class="card">
+      <button type="button" class="btn btn-ghost" data-action="start-tour" style="margin-bottom:14px;">🧭 شغّل جولة التعريف بالموقع تاني</button>
       <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">${tr('settings_report_hint')}</div>
-      <textarea id="report-issue-text" placeholder="${tr('settings_report_placeholder')}"></textarea>
-      <button type="button" class="btn btn-primary" style="margin-top:10px;" data-action="submit-report">${tr('settings_report_send')}</button>
+      <div class="report-box" style="padding:0;border:0;background:none;box-shadow:none;">
+        <textarea id="report-issue-text" placeholder="${tr('settings_report_placeholder')}"></textarea>
+        <button type="button" class="btn btn-primary" style="margin-top:10px;" data-action="submit-report">${tr('settings_report_send')}</button>
+      </div>
     </div>
+
+    <button type="button" class="btn btn-ghost me-logout" data-action="logout" style="margin-top:18px;">${ICO.logout} تسجيل الخروج</button>
   `;
 }
 
@@ -40961,6 +41003,7 @@ async function glvPushDisableUi(){
   await window.glvPushDisable();
   showToast('🔕 تم إيقاف إشعارات الموبايل');
   try{ notifShow('recent'); }catch(e){}
+  if(state.view==='settings') render();
 }
 async function glvPushEnableUi(){
   const perm = await window.glvPushEnable();
@@ -40969,7 +41012,7 @@ async function glvPushEnableUi(){
   else if(perm==='unsupported') showToast('الجهاز ده مش بيدعم الإشعارات', true);
   else showToast('لم يتم السماح بالإشعارات', true);
   try{ notifShow('recent'); }catch(e){}
-  if(state.view==='visa-history') render();
+  if(state.view==='visa-history' || state.view==='settings') render();
 }
 function notifPanelInner(mode){
   const pid = state.pid;
@@ -50854,11 +50897,6 @@ function section(){
   if(SX.hof){ var h=hofData(), blk=function(t,arr,u){ return arr.length?'<div class="sx-hrow"><span class="sx-ht">'+t+'</span><div class="sx-hl">'+arr.map(function(x,i){ return '<span class="sx-hp">'+['🥇','🥈','🥉'][i]+' '+esc(nameOf(x.p))+' <small>'+nAr(x.n)+' '+u+'</small></span>'; }).join('')+'</div></div>':''; };
     var inner=blk('⭐ الأعلى نقاطًا',h.pts,'نقطة')+blk('📅 متميز الأسبوع',h.week,'حضور')+blk('🔥 مواظب الشهر',h.month,'حضور');
     if(inner) html+='<div class="sx-card"><div class="sx-h"><b>🏛️ لوحة الشرف</b></div>'+inner+'</div>'; }
-  var np=(typeof Notification!=='undefined')?Notification.permission:'unsupported';
-  html+='<div class="sx-card"><div class="sx-h"><b>🔔 تنبيهات وخصوصية</b></div>'
-    +'<div class="sx-set"><div><b>تنبيه لما الحضور يتفتح</b><small>'+(np==='granted'?'مفعّل — هيجيلك تنبيه والتطبيق مفتوح أو في الخلفية':(np==='denied'?'محظور من إعدادات المتصفح':(np==='unsupported'?'المتصفح مش بيدعم التنبيهات':'بيشتغل والتطبيق مفتوح أو في الخلفية')))+'</small></div>'+(np==='default'?'<button type="button" class="sx-btn" data-sx-notif="1">فعّل</button>':'')+'</div>'
-    +'<label class="sx-set"><div><b>إخفاء اسمي وصورتي من لوحة الشرف</b><small>هيظهر اسمك لزمايلك «زميل» بس</small></div><input type="checkbox" class="sx-chk" data-sx-hide="1"'+(hidden(p.id)?' checked':'')+'></label>'
-    +'<div class="sx-sub" style="margin-top:8px">الأسماء بتظهر لزمايلك الأولى بس، ومفيش تعرّف على الوجه ولا مشاركة بياناتك مع أي حد.</div></div>';
   setTimeout(function(){ try{ checkBadges(); }catch(e){} }, 300);
   return '<div class="sx-wrap">'+html+'</div>';
 }
