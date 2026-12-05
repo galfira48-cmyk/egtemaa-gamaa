@@ -14857,6 +14857,7 @@ function go(view, extra={}){ if(['certificate','pass','leaderboard'].includes(vi
   state.history.push({view:state.view, dayId:state.dayId, sessionId:state.sessionId, lbTab:state.lbTab});
   state.navDir = 'fwd';
   SND.whoosh();
+  if(view==='book' && window.khDirect) window.khDirect();   /* الحجز يفتح على صفحة الرحلة على طول */
   Object.assign(state, {view}, extra);
   render();
   if(typeof handleVoiceForView==='function') handleVoiceForView();
@@ -47974,6 +47975,7 @@ async function doLoad(){
     B.cats = (o && Array.isArray(o.cats)) ? o.cats : JSON.parse(JSON.stringify(DEF_CATS));
     B.cats.forEach(function(c){ if(c && c.id==='c_eve' && (c.icon==='🌙' || c.icon==='🧑‍🤝‍🧑')) c.icon='img:eve'; });
     B.events = (o && o.events) || [];
+    bkPendApply(B.events);
     B.about = baseAbout(a);
     var sig = JSON.stringify([B.cats, B.events, B.about, B.rank, B.capOrder]), ch = sig!==B.sig; B.sig = sig; B.t = Date.now();
     if(ch && relevant()) safeRender();
@@ -48118,6 +48120,7 @@ function hoursTo(e){ var d = dt(e); return d ? (d.getTime()-Date.now())/36e5 : 9
 function mapsUrl(e){ if(e.dest) return ''; if(e.maps && /^https?:\/\//i.test(e.maps)) return e.maps; return e.place ? 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.place) : ''; }
 function pickUrl(t){ var m = String(t||'').match(/https?:\/\/\S+/i); return m ? m[0] : ''; }
 function destUrl(e){ if(e.destMaps && /^https?:\/\//i.test(e.destMaps)) return e.destMaps; return e.dest ? 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.dest) : ''; }
+function destList(e){ return String(e.dest||'').split(/\s+-\s+/).map(function(t){ return t.trim(); }).filter(Boolean); }
 
 /* ---------- كود التذكرة ---------- */
 function hash(s){ var h = 2166136261; for(var i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h>>>0; }
@@ -48212,6 +48215,7 @@ function actHtml2(e){
   var wl = Object.keys(e.wait||{}).sort(function(a,b){ return e.wait[a]-e.wait[b]; }), wi = wl.indexOf(String(pid));
   var share = isPast(e) ? '' : '<button type="button" class="bk2-tool" data-bk="share" data-id="'+id+'">📤 شارك</button>';
   if(r){
+    if(r.pend) return '<div class="bk2-state wn">⏳ حجزك محفوظ على الموبايل — لسه ما اتأكدش. افتح التطبيق والنت شغال عشان يتبعت.</div><div class="bk2-tools"><button type="button" class="bk2-tool danger" data-bk="cancel" data-id="'+id+'">إلغاء الحجز</button></div>';
     var paid = !d || r.paid;
     var steps = '<div class="bk2-steps"><div class="s ok"><i>✓</i><span>تم الحجز</span></div>'
       + '<div class="s '+(!d?'na':paid?'ok':'cur')+'"><i>'+(!d?'–':paid?'✓':'٢')+'</i><span>'+(!d?'بدون عربون':paid?'العربون مدفوع':'ادفع العربون')+'</span></div>'
@@ -48248,12 +48252,13 @@ function evCard(e){
   if(e.time) tiles += tile2('t-time','🕒','الساعة',esc(timeTxt(e)), '');
   var gmu = mu;   /* الرحلات: مكان التجمع من غير لينك */
   if(e.place) tiles += tile2('t-place','📍',(e.dest?'مكان التجمع':'المكان'),esc(e.place), gmu?'افتح الخريطة ›':'', gmu);
-  if(e.dest){ var dmu = destUrl(e); tiles += tile2('t-place','🏛️','الوجهة',esc(e.dest), dmu?'افتح الخريطة ›':'', dmu); }
+  var dl = destList(e);
+  dl.forEach(function(nm, i){ var dmu = destUrl(dl.length>1 ? {dest:nm, destMaps:(i===0 ? e.destMaps : '')} : e); tiles += tile2('t-place','🏛️',(dl.length>1?'المكان '+fmtNum(i+1):'الوجهة'),esc(nm), dmu?'افتح الخريطة ›':'', dmu); });
   if(e.price || dep(e)) tiles += tile2('t-price','💰','السعر',esc(e.price||'—'), dep(e)?'عربون '+fmtNum(dep(e))+' نقطة':'');
   var cd = (d && !isPast(e) && ts>Date.now()) ? '<div class="bk-cd bk2-cd" data-bkcd="'+ts+'" data-done="بدأت دلوقتي 🎉"><small>⏳ باقي على الموعد</small>'+cdBoxes(ts-Date.now())+'</div>' : '';
   var dl = (lt && e.status!=='closed' && !isPast(e)) ? (lt>Date.now() ? '<div class="bk2-dl" data-bkcd="'+lt+'" data-done="انتهى موعد الحجز">⏰ آخر موعد للحجز بعد <b>'+esc(cdTxt(lt-Date.now())||'')+'</b></div>' : '<div class="bk2-dl off">⏰ انتهى موعد الحجز</div>') : '';
   return '<div class="bk2-ev'+(r?' mine':'')+'">'
-    + cover2(e, k, r, full)
+    + cover2(e, k, (r && r.pend) ? null : r, full)
     + '<div class="bk2-body">'
     + (tiles ? '<div class="bk2-tiles">'+tiles+'</div>' : '')
     + (e.desc ? '<div class="bk2-desc">'+esc(e.desc).replace(/\n/g,'<br>')+'</div>' : '')
@@ -48418,7 +48423,7 @@ function evTile(e, ix){
   var pid = state.pid, r = R(e, pid), k = cat(e.cat), im = imgs(e.id), left = seatsLeft(e), cap = +e.cap>0, full = cap && left===0, hot = cap && left>0 && left<=3;
   var hh = hash(String(e.id)+'t') % 360;
   var bg = im.cover ? 'background-image:url('+im.cover+')' : 'background:linear-gradient(150deg,hsl('+hh+',72%,52%),hsl('+((hh+55)%360)+',74%,24%))';
-  var chip = r ? '<span class="bk3-st stp">'+STAMP+'</span>' : isClosed(e) ? '<span class="bk3-st off">🔒 مقفول</span>' : full ? '<span class="bk3-st off">مكتمل</span>' : hot ? '<span class="bk3-st hot">🔥 باقي '+fmtNum(left)+'</span>' : '';
+  var chip = (r && r.pend) ? '<span class="bk3-st hot">⏳ مستني النت</span>' : r ? '<span class="bk3-st stp">'+STAMP+'</span>' : isClosed(e) ? '<span class="bk3-st off">🔒 مقفول</span>' : full ? '<span class="bk3-st off">مكتمل</span>' : hot ? '<span class="bk3-st hot">🔥 باقي '+fmtNum(left)+'</span>' : '';
   var w = whenTxt(e);
   return '<button type="button" class="bk3-tile'+(r?' mine':'')+'" data-bk="evopen" data-id="'+esc(e.id)+'" style="--i:'+ix+';--h:'+hh+'">'
     + '<span class="bk3-bg'+(im.cover?'':' ph')+'" style="'+bg+'">'+(im.cover?'':'<span class="bk3-ico">'+ci(e.icon||(k&&k.icon)||'🎟️')+'</span>')+'</span>'
@@ -48781,10 +48786,58 @@ function promoteIn(e, out){
 function notifyPromoted(list, e){
   list.forEach(function(pid){ try{ pushNotification(pid, '🎉 اتفتح مكان ليك في «'+e.title+'»'+(dep(e)?' — ادفع العربون ('+dep(e)+' نقطة) من «احجز الآن» عشان تثبّت مكانك':''), '🎟️'); }catch(_){} });
 }
+/* ===== الحجز من غير نت: بيتحفظ على الموبايل ويتبعت لما النت يرجع ===== */
+var BKP = 'glv-bk-pend', bkFlushing = false;
+function bkOffline(){ return navigator.onLine===false || !!window.__GLV_AUTO_LOCAL; }
+function bkPendRead(){ try{ var a = JSON.parse(localStorage.getItem(BKP)||'[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
+function bkPendWrite(a){ try{ localStorage.setItem(BKP, JSON.stringify(a)); return true; }catch(e){ return false; } }
+function bkPendDrop(id, pid){ bkPendWrite(bkPendRead().filter(function(p){ return !(p.id===id && String(p.pid)===String(pid)); })); }
+function bkPendApply(events){
+  bkPendRead().forEach(function(p){ var e = events.find(function(x){ return x.id===p.id; }); if(!e) return;
+    e.res = e.res || {}; if(!e.res[p.pid]) e.res[p.pid] = Object.assign({}, p.r, {pend:1}); });
+}
+function bkQueue(e, pid, ex){
+  if(dep(e)){ showToast('الحجز بعربون محتاج نت', true); return; }
+  if(isClosed(e) || isPast(e)){ showToast('الحجز مقفول', true); return; }
+  if(R(e, pid)){ showToast('أنت حاجز بالفعل', true); return; }
+  var need = 1 + (ex.guests||[]).length;
+  if(+e.cap>0 && seatsOf(e)+need > +e.cap){ showToast('المقاعد المتاحة مش كفاية', true); return; }
+  var r = {ts:Date.now(), paid:0, via:'', note:ex.note||'', stop:ex.stop||'', name:ex.name||'', phone:ex.phone||'', guests:(ex.guests||[])};
+  var a = bkPendRead(); a.push({id:e.id, pid:pid, title:e.title, r:r});
+  if(!bkPendWrite(a)){ showToast('معرفتش أحفظ الحجز على الموبايل', true); return; }
+  e.res = e.res || {}; e.res[pid] = Object.assign({}, r, {pend:1});
+  showToast('اتحفظ حجزك على الموبايل ⏳ هيتبعت لما النت يرجع'); render();
+}
+async function bkFlush(){
+  if(bkFlushing || bkOffline() || window.__GLV_LOCAL || !window.storage) return;
+  var list = bkPendRead(); if(!list.length) return;
+  bkFlushing = true; var changed = false;
+  try{
+    for(var i=0;i<list.length;i++){
+      var p = list[i], res = 'x';
+      if(!bkPendRead().some(function(q){ return q.id===p.id && String(q.pid)===String(p.pid); })) continue;
+      var saved = await ju(KEY, function(o){ o = base(o); res = 'nf'; var e = o.events.find(function(x){ return x.id===p.id; }); if(!e) return o;
+        e.res = e.res || {};
+        if(e.res[p.pid]){ res = 'ok'; return o; }
+        if(e.status==='closed' || isPast(e)){ res = 'closed'; return o; }
+        if(+e.cap>0 && seatsOf(e)+1+(p.r.guests||[]).length > +e.cap){ res = 'full'; return o; }
+        e.res[p.pid] = p.r; if(e.wait) delete e.wait[p.pid]; res = 'ok'; return o; });
+      if(!saved) continue;   /* لسه ما وصلش — هنجرّب تاني */
+      bkPendDrop(p.id, p.pid); changed = true;
+      if(res==='ok') showToast('اتأكد حجزك في «'+p.title+'» ✅');
+      else showToast('حجز «'+p.title+'» ما اتسجلش: '+({full:'العدد اكتمل', closed:'الحجز اتقفل', nf:'الفعالية اتلغت'}[res]||''), true);
+    }
+  }catch(err){ console.error('booking flush', err); }
+  bkFlushing = false;
+  if(changed){ B.sig = ''; await load(true); }
+}
+window.addEventListener('online', function(){ setTimeout(bkFlush, 2500); });
+setTimeout(bkFlush, 6000); setInterval(bkFlush, 20000);
 async function book(id, mode, ex){
   ex = ex || {};
   var pid = state.pid; if(!pid) return;
   var e0 = evt(id); if(!e0) return;
+  if(bkOffline()) return bkQueue(e0, pid, ex);
   var d = dep(e0), paid = 0, via = '';
   if(d && mode==='visa'){ var ok0 = await chargeDeposit(e0, d); if(!ok0) return; paid = Date.now(); via = 'visa'; }
   else if(d && mode==='cash'){ via = 'cash'; }
@@ -48805,7 +48858,7 @@ async function book(id, mode, ex){
     try{ SND.coinChime(); }catch(_){}
     showToast('اتحجز مكانك ✅ 🎉');
     try{ pushNotification(pid, 'اتأكد حجزك في «'+e0.title+'» 🎟️'+(e0.date?' — '+longDate(e0):'')+(d&&!paid?' — لسه العربون ('+d+' نقطة)':''), '🎟️'); }catch(_){}
-    render(); return;
+    render(); setTimeout(function(){ openTicket(id); }, 250); return;
   }
   showToast(msgs[res]||'حصلت مشكلة', true); render();
 }
@@ -48822,6 +48875,8 @@ async function payDep(id){
 async function cancelBook(id){
   var pid = state.pid; if(!pid) return;
   var e = evt(id); if(!e) return; var r = R(e, pid); if(!r) return;
+  if(r.pend){ if(!confirm('تلغي حجزك في «'+e.title+'»؟')) return; bkPendDrop(id, pid); delete e.res[pid]; showToast('اتلغى الحجز'); render(); return; }
+  if(bkOffline()){ showToast('إلغاء الحجز المتأكد محتاج نت', true); return; }
   var canRefund = r.paid && r.via==='visa' && dep(e)>0 && hoursTo(e) >= 24;
   var msg = 'تلغي حجزك في «'+e.title+'»؟';
   if(r.paid && r.via==='visa') msg += canRefund ? '\nهيتردّلك العربون ('+dep(e)+' نقطة).' : '\nالعربون مش بيترد قبل الفعالية بأقل من ٢٤ ساعة.';
@@ -48834,6 +48889,7 @@ async function cancelBook(id){
 }
 async function joinWait(id, ex){
   ex = ex || {};
+  if(bkOffline()){ showToast('قايمة الانتظار محتاجة نت', true); return; }
   var pid = state.pid; if(!pid) return; var res = 'x';
   await ju(KEY, function(o){ o = base(o); var e = o.events.find(function(y){ return y.id===id; }); if(!e){ res = 'nf'; return o; }
     e.res = e.res || {}; e.wait = e.wait || {};
@@ -48899,8 +48955,100 @@ function openViewer(id, idx){
   var ov = overlay('bk-view', '<button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-vwrap">'+list.map(function(s){ return '<div class="bk-vslide"><img src="'+s+'" alt=""></div>'; }).join('')+'</div><div class="bk-vcount">'+list.length+' صورة — اسحب للتنقل</div>');
   var w = ov.querySelector('.bk-vwrap'); setTimeout(function(){ w.scrollLeft = -(idx||0) * w.clientWidth; w.scrollTo({left: -(idx||0)*w.clientWidth, behavior:'instant'}); }, 30);
 }
+/* ===== تذكرة رحلة تسبحة كيهك (أفقية بمقاس التذكرة العادية + أنيميشن) ===== */
+var KH_TK_CSS = '.kht-wrap{width:min(96vw,560px);margin:auto;perspective:1000px;display:flex;flex-direction:column;align-items:center;gap:14px}'
+ + '.kht{container-type:inline-size;width:100%;aspect-ratio:2/1;animation:khtIn .8s cubic-bezier(.2,.9,.25,1.1) both;filter:drop-shadow(0 14px 26px rgba(0,0,0,.6))}'
+ + '.kht-in{position:relative;display:flex;width:100%;height:100%;overflow:hidden;border-radius:3cqw;background:#0b1a45;color:#fff;-webkit-mask:radial-gradient(circle 2.8cqw at 25% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 2.8cqw at 25% 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 2.8cqw at 25% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 2.8cqw at 25% 100%,#0000 98%,#000) bottom/100% 51% no-repeat}'
+ + '.kht-pic{position:relative;width:30%;height:100%;overflow:hidden;flex:none}.kht-pic img{position:absolute;width:69.7cqw;max-width:none;left:-7.7cqw;top:-6.8cqw}'
+ + '.kht-pic:after{content:"";position:absolute;inset:0;background:linear-gradient(270deg,#0000 62%,#0b1a45)}'
+ + '.kht-main{width:45%;box-sizing:border-box;padding:2.4cqw 2cqw;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;text-align:center;min-width:0}'
+ + '.kht-title{font-size:7cqw;font-weight:900;line-height:1.25;color:#ffcf5c;text-shadow:0 .5cqw 0 #6b3d00,0 0 2cqw rgba(255,190,60,.45);white-space:nowrap}'
+ + '.kht-bishop{align-self:center;font-size:2.4cqw;font-weight:800;border:.3cqw solid #e9b54a;border-radius:5cqw;padding:.4cqw 2.4cqw;background:#060f2c;white-space:nowrap}'
+ + '.kht-places{display:flex;flex-direction:column;gap:.5cqw}.kht-places span{font-size:2.7cqw;font-weight:800;line-height:1.35;background:linear-gradient(90deg,#0000,rgba(233,181,74,.28),#0000);animation:khtUp .4s ease both}'
+ + '.kht-row{display:flex;gap:.9cqw}.kht-cell{flex:1 1 auto;min-width:0;background:linear-gradient(180deg,#ffe29a,#e9b54a);color:#0b1a45;border-radius:1.4cqw;padding:.5cqw .4cqw;animation:khtUp .4s ease .5s both}'
+ + '.kht-cell small{display:block;font-size:1.8cqw;font-weight:700}.kht-cell b{display:block;font-size:2.65cqw;white-space:nowrap}'
+ + '.kht-name{font-size:2.5cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+ + '.kht-stub{width:25%;box-sizing:border-box;padding:1.6cqw;background:#fdf6e6;color:#0b1a45;border-right:.45cqw dashed #b8862b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2cqw}'
+ + '.kht-qr{width:20cqw;height:20cqw;background:#fff;padding:1cqw;box-sizing:border-box;border-radius:1.4cqw;border:.4cqw solid #e9b54a;overflow:hidden;cursor:pointer;font-size:2.2cqw}.kht-qr canvas,.kht-qr img,.kht-qr svg{width:100%!important;height:100%!important}'
+ + '.kht-code{font-size:2.7cqw;font-weight:900;letter-spacing:.3cqw}'
+ + '.kht-seats{font-size:2.1cqw;font-weight:800;background:#0b1a45;color:#ffd978;border-radius:5cqw;padding:.4cqw 1.8cqw;white-space:nowrap}'
+ + '.kht-frame{position:absolute;inset:0;border:.5cqw solid #e9b54a;border-radius:3cqw;pointer-events:none}'
+ + '.kht-big{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.92)}.kht-big img{width:min(80vw,320px);background:#fff;padding:16px;border-radius:16px}'
+ + '.kht-shine{position:absolute;top:-20%;bottom:-20%;width:14%;left:-30%;transform:skewX(-20deg);background:linear-gradient(90deg,#fff0,#ffffff40,#fff0);animation:khtShine 3.4s ease-in-out 1s infinite;pointer-events:none}'
+ + '.kht-save{font:inherit;font-size:16px;font-weight:900;border:0;border-radius:40px;padding:13px 34px;cursor:pointer;color:#0b1a45;background:linear-gradient(180deg,#ffe29a,#e9b54a)}'
+ + '.kht-st{font-size:14px;font-weight:700;color:#fff;text-align:center}'
+ + '@keyframes khtIn{from{opacity:0;transform:translateY(50vh) rotateX(60deg) scale(.7)}to{opacity:1;transform:none}}'
+ + '@keyframes khtUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'
+ + '@keyframes khtShine{0%{left:-30%}55%,100%{left:130%}}'
+ + '@media (prefers-reduced-motion:reduce){.kht,.kht-cell,.kht-places span{animation:none}.kht-shine{display:none}}';
+/* حفظ التذكرة صورة على الموبايل */
+function khImg(src){ return new Promise(function(ok, no){ var i = new Image(); i.onload = function(){ ok(i); }; i.onerror = no; i.src = src; }); }
+async function khSaveTicket(t){
+  try{
+    if(document.fonts && document.fonts.ready) await document.fonts.ready;
+    var qb = document.getElementById('bk-qr'), im = qb && qb.querySelector('img'), cv = qb && qb.querySelector('canvas');
+    var qsrc = (im && im.getAttribute('src')) || (cv && cv.toDataURL()); if(!qsrc){ showToast('الـQR لسه ما ظهرش، جرّب تاني', true); return; }
+    var qr = await khImg(qsrc), poster = await khImg(KH_POSTER);
+    var W = 1600, H = 800, c = document.createElement('canvas'); c.width = W; c.height = H; var x = c.getContext('2d');
+    var font = (getComputedStyle(document.body).fontFamily || 'sans-serif');
+    var box = function(a, b, w, h, r, fill){ x.beginPath(); x.moveTo(a+r, b); x.arcTo(a+w, b, a+w, b+h, r); x.arcTo(a+w, b+h, a, b+h, r); x.arcTo(a, b+h, a, b, r); x.arcTo(a, b, a+w, b, r); x.closePath(); if(fill){ x.fillStyle = fill; x.fill(); } };
+    var text = function(s, a, b, size, color, max, dir){ x.direction = dir||'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = color; x.font = '800 '+size+'px '+font; x.fillText(s, a, b, max); };
+    box(0, 0, W, H, 48, '#0b1a45'); x.save(); x.clip();
+    /* البوستر على اليمين */
+    x.drawImage(poster, 80, 70, 310, 517, 1120, 0, 480, 800);
+    var g = x.createLinearGradient(1120, 0, 1300, 0); g.addColorStop(0, '#0b1a45'); g.addColorStop(1, 'rgba(11,26,69,0)'); x.fillStyle = g; x.fillRect(1119, 0, 182, H);
+    /* النص */
+    var mx = 760;
+    text('تسبحة كيهك', mx, 100, 104, '#ffcf5c', 680);
+    x.strokeStyle = '#e9b54a'; x.lineWidth = 4; box(mx-250, 180, 500, 66, 33, '#060f2c'); x.stroke();
+    text('مع نيافة الأنبا يؤانس', mx, 214, 36, '#fff', 460);
+    var n = t.places.length, step = n ? Math.min(70, 210/n) : 0;
+    t.places.forEach(function(p, i){ text('📍 '+p, mx, 305+i*step, Math.min(44, step*.65), '#fff', 680); });
+    [['التاريخ', t.day, 800, 320], ['الساعة', t.time, 600, 180], ['السعر', t.price, 410, 170]].forEach(function(k){ box(k[2], 515, k[3], 130, 22, '#f3cb6c'); text(k[0], k[2]+k[3]/2, 548, 28, '#0b1a45', k[3]-16); text(k[1]||'—', k[2]+k[3]/2, 605, 42, '#0b1a45', k[3]-20); });
+    text('👤 '+t.name, mx, 720, 40, '#fff', 680);
+    /* جزء الـQR */
+    x.fillStyle = '#fdf6e6'; x.fillRect(0, 0, 400, H);
+    x.setLineDash([18, 14]); x.strokeStyle = '#b8862b'; x.lineWidth = 6; x.beginPath(); x.moveTo(400, 0); x.lineTo(400, H); x.stroke(); x.setLineDash([]);
+    box(40, 190, 320, 320, 22, '#fff'); x.strokeStyle = '#e9b54a'; x.lineWidth = 6; x.stroke();
+    x.imageSmoothingEnabled = false; x.drawImage(qr, 62, 212, 276, 276); x.imageSmoothingEnabled = true;
+    text(t.code, 200, 565, 44, '#0b1a45', 330, 'ltr');
+    box(80, 620, 240, 62, 31, '#0b1a45'); text(t.seats, 200, 652, 32, '#ffd978', 220);
+    x.restore(); x.strokeStyle = '#e9b54a'; x.lineWidth = 10; box(5, 5, W-10, H-10, 44); x.stroke();
+    var blob = await new Promise(function(ok){ c.toBlob(ok, 'image/png'); }); if(!blob) throw new Error('no blob');
+    var name = 'ticket-kiahk-'+t.code+'.png';
+    if(/iPad|iPhone|iPod/.test(navigator.userAgent) && navigator.canShare){ var f = new File([blob], name, {type:'image/png'}); if(navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch(_){} return; } }
+    var url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+    showToast('التذكرة نزلت على الموبايل ✅');
+  }catch(err){ console.error('ticket save', err); showToast('معرفتش أحفظ التذكرة — خد سكرين شوت', true); }
+}
+function khTicket(e, pid, r){
+  var d = new Date(String(e.date||'').slice(0,10)+'T12:00:00');
+  var day = isNaN(d) ? '' : ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1);
+  var hm = String(e.time||'').split(':'), h = +hm[0], tm = e.time ? ((h%12)||12)+':'+(hm[1]||'00')+(h<12?' ص':' م') : '';
+  var n = 1 + gOf(r).length, came = (e.att||{})[pid], due = dep(e) && !r.paid;
+  var cell = function(l, v, i){ return '<div class="kht-cell" style="animation-delay:'+(0.45+i*0.12)+'s"><small>'+l+'</small><b>'+esc(v||'—')+'</b></div>'; };
+  var places = destList(e).map(function(t, i){ return '<span style="animation-delay:'+(0.3+i*0.12)+'s">📍 '+esc(t)+'</span>'; }).join('');
+  overlay('bk-tk', '<style>'+KH_TK_CSS+'</style><button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="kht-wrap"><div class="kht"><div class="kht-in">'
+    + '<div class="kht-pic"><img src="'+KH_POSTER+'" alt=""></div>'
+    + '<div class="kht-main"><div class="kht-title">تسبحة كيهك</div><div class="kht-bishop">مع نيافة الأنبا يؤانس</div>'
+    + '<div class="kht-places">'+places+'</div>'
+    + '<div class="kht-row">'+cell('التاريخ', day, 0)+cell('الساعة', tm, 1)+cell('السعر', e.price, 2)+'</div>'
+    + '<div class="kht-name">👤 '+esc(r.name||pname(pid))+'</div></div>'
+    + '<div class="kht-stub"><div class="kht-qr" id="bk-qr"></div><div class="kht-code" dir="ltr">'+tcode(e.id,pid)+'</div><div class="kht-seats">'+(n>1?'👥 '+fmtNum(n)+' أشخاص':'فرد واحد')+'</div></div>'
+    + '<span class="kht-frame"></span><span class="kht-shine"></span></div></div>'
+    + '<div class="kht-st">'+(came?'✅ تم تسجيل حضورك':(due?'⏳ العربون لسه ما اتدفعش':'🎟️ اعرض الكود عند الركوب · دوس عليه عشان يكبر'))+'</div>'
+    + '<button type="button" id="kht-save" class="kht-save">📥 حفظ على الهاتف</button></div>');
+  var sv = document.getElementById('kht-save');
+  if(sv) sv.onclick = function(){ khSaveTicket({places:destList(e), day:day, time:tm, price:e.price, name:r.name||pname(pid), code:tcode(e.id,pid), seats:(n>1?'👥 '+fmtNum(n)+' أشخاص':'فرد واحد')}); };
+  try{ createQR('bk-qr', {text:tpayload(e.id,pid), width:300, height:300, colorDark:'#0b1230', colorLight:'#ffffff', correctLevel: (window.QRCode && QRCode.CorrectLevel) ? QRCode.CorrectLevel.M : undefined}); }catch(err){ var q = document.getElementById('bk-qr'); if(q) q.textContent = 'الكود: '+tcode(e.id,pid); }
+  var qb = document.getElementById('bk-qr');
+  if(qb) qb.onclick = function(){ var cv = qb.querySelector('canvas'), im = qb.querySelector('img'), src = (im && im.src) || (cv && cv.toDataURL()); if(!src) return;
+    var big = document.createElement('div'); big.className = 'kht-big'; big.innerHTML = '<img alt="QR" src="'+src+'">'; big.onclick = function(){ big.remove(); }; qb.closest('.bk-ov').appendChild(big); };
+}
 function openTicket(id){
   var e = evt(id), pid = state.pid; if(!e) return; var r = R(e, pid); if(!r){ showToast('مفيش حجز ليك هنا', true); return; }
+  if(r.pend){ showToast('التذكرة هتطلع بعد ما الحجز يتأكد بالنت', true); return; }
+  if(e.id===KH_ID) return khTicket(e, pid, r);
   var k = cat(e.cat), came = (e.att||{})[pid], d = dep(e);
   var ov = overlay('bk-tk', '<div class="bk-tk-card"><button type="button" class="bk-ov-x dark" data-bk="ovclose">✕</button>'
     + '<div class="bk-tk-top" style="background:'+esc((k&&k.color)||PALETTE[0])+'"><span>'+ci(e.icon||(k&&k.icon)||'🎟️')+'</span><b>'+esc(e.title)+'</b><small>'+esc(longDate(e))+(e.time?' — '+esc(timeTxt(e)):'')+'</small></div>'
@@ -48978,7 +49126,7 @@ document.addEventListener('click', function(ev){
   if(a==='evopen'){ state.bkEv = id; try{ SND.nav(); }catch(_){} render(); window.scrollTo(0,0); }
   else if(a==='cat'){ state.bkCat = id; state.bkEv = null; try{ SND.nav(); }catch(_){} render(); window.scrollTo(0,0); }
   else if(a==='open'){ state.bkCat = el.dataset.cat; state.bkEv = id || null; render(); window.scrollTo(0,0); }
-  else if(a==='back'){ if(state.bkEv){ state.bkEv = null; } else { state.bkCat = null; } render(); window.scrollTo(0,0); }
+  else if(a==='back'){ if(state.bkEv && B.events.filter(function(x){ return x.cat===state.bkCat && upcoming(x); }).length>1){ state.bkEv = null; } else { state.bkEv = null; state.bkCat = null; } render(); window.scrollTo(0,0); }
   else if(a==='gobook'){ state.bkCat = null; go('book'); }
   else if(a==='glsub'){ state.glSub = +el.dataset.n || null; try{ SND.nav(); }catch(_){} render(); window.scrollTo(0,0); }
   else if(a==='capup') capMove(el.dataset.page, -1);
@@ -49084,7 +49232,7 @@ var khShown = false, khBusy = false;
 async function khSeed(){
   if(!state.adminUnlocked) return false;
   try{
-    var flag = await jg(KH_SEED, null); if(flag && flag.v>=5) return true;
+    var flag = await jg(KH_SEED, null); if(flag && flag.v>=7) return true;
     var coverNeeded = !(flag && flag.v>=2);
     var made = false, exists = false;
     await ju(KEY, function(o){
@@ -49092,24 +49240,29 @@ async function khSeed(){
       var cur = o.events.filter(function(e){ return e.id===KH_ID; })[0];
       if(cur){
         exists = true;
-        if(!cur.dest) cur.dest = 'دير درنكة — أسيوط';
+        if(!cur.dest) cur.dest = 'دير درنكة - دير المحرق - دير الأمير تادرس';
+        if(/الرحلة|رحلة لتسبحة كيهك في أسيوط/.test(cur.desc||'') && /في أسيوط مع/.test(cur.desc||'')) cur.desc = 'رحلة لتسبحة كيهك في دير درنكة بأسيوط مع نيافة الأنبا يؤانس. التجمع الساعة 3 العصر في الكنيسة.';
+        if(cur.dest==='دير درنكة — أسيوط') cur.dest = 'دير درنكة - دير المحرق - دير الأمير تادرس';
+        if(cur.title==='رحلة أسيوط لتسبحة كيهك') cur.title = 'رحلة الأديرة لتسبحة كيهك';
+        if(/^رحلة لتسبحة كيهك في دير درنكة بأسيوط/.test(cur.desc||'')) cur.desc = 'رحلة لتسبحة كيهك في دير درنكة مع نيافة الأنبا يؤانس، وزيارة دير المحرق ودير الأمير تادرس. التجمع الساعة 3 العصر في الكنيسة.';
         cur.askInfo = true;
         if(!cur.price) cur.price = '230 ج';
         if(cur.place==='التجمع في الكنيسة — الرحلة إلى أسيوط') cur.place = 'الكنيسة (مكان التجمع)';
-        if(/الرحلة|رحلة لتسبحة كيهك في أسيوط/.test(cur.desc||'') && /في أسيوط مع/.test(cur.desc||'')) cur.desc = 'رحلة لتسبحة كيهك في دير درنكة بأسيوط مع نيافة الأنبا يؤانس. التجمع الساعة 3 العصر في الكنيسة.';
         return o;
       }
       if(flag) return o;   /* اتعملت قبل كده واتمسحت — منرجّعهاش */
       var c = o.cats.filter(function(x){ return x.id==='c_trip'; })[0] || o.cats[0]; if(!c) return o;
-      o.events.push({id:KH_ID, cat:c.id, title:'رحلة أسيوط لتسبحة كيهك', date:'2026-12-10', time:'15:00',
-        place:'الكنيسة (مكان التجمع)', maps:'', dest:'دير درنكة — أسيوط', destMaps:'', price:'230 ج',
-        desc:'رحلة لتسبحة كيهك في دير درنكة بأسيوط مع نيافة الأنبا يؤانس. التجمع الساعة 3 العصر في الكنيسة.',
+      o.events.push({id:KH_ID, cat:c.id, title:'رحلة الأديرة لتسبحة كيهك', date:'2026-12-10', time:'15:00',
+        place:'الكنيسة (مكان التجمع)', maps:'', dest:'دير درنكة - دير المحرق - دير الأمير تادرس', destMaps:'', price:'230 ج',
+        desc:'رحلة لتسبحة كيهك في دير درنكة مع نيافة الأنبا يؤانس، وزيارة دير المحرق ودير الأمير تادرس. التجمع الساعة 3 العصر في الكنيسة.',
         cap:32, deposit:0, askInfo:true, status:'open', at:Date.now(), res:{}, wait:{}, att:{}, lastBook:'', stops:'', program:''});
       made = true; return o;
     });
     if(made || (exists && coverNeeded)){ await saveImgs(KH_ID, function(o){ o.cover = KH_POSTER; o.photos = o.photos || []; }); }
-    await window.storage.set(KH_SEED, JSON.stringify({ts:Date.now(), made:made, v:5}), true);
-    if(made || exists){ if(made) showToast('اتجهّزت رحلة أسيوط في «احجز الآن» 🎟️'); await load(true); try{ render(); }catch(_){} }
+    /* لو الغلاف المحفوظ هو البوستر اللي اتعدّل بالغلط، نرجّع الأصلي */
+    else if(exists){ var oi = await jg(IK(KH_ID), null); if(oi && oi.cover && oi.cover.length===207755) await saveImgs(KH_ID, function(o){ o.cover = KH_POSTER; }); }
+    await window.storage.set(KH_SEED, JSON.stringify({ts:Date.now(), made:made, v:7}), true);
+    if(made || exists){ if(made) showToast('اتجهّزت رحلة الأديرة في «احجز الآن» 🎟️'); await load(true); try{ render(); }catch(_){} }
     return true;
   }catch(e){ console.error('kiahk seed', e); return false; }
 }
@@ -49123,6 +49276,7 @@ async function khSeedTick(){
 }
 setInterval(khSeedTick, 4000); setTimeout(khSeedTick, 1500);
 function khClose(){ var o = document.getElementById('kh-ov'); if(o) o.remove(); }
+window.khDirect = function(){ try{ if(state.view==='admin') return; var e = B.events.filter(function(x){ return x.id===KH_ID; })[0]; if(e && upcoming(e)){ state.bkCat = e.cat; state.bkEv = e.id; } }catch(_){} };
 function khOpenBook(){
   var e = B.events.filter(function(x){ return x.id===KH_ID; })[0]; khClose(); if(!e) return;
   state.bkCat = e.cat; state.bkEv = e.id; try{ go('book'); }catch(_){ render(); } try{ window.scrollTo(0,0); }catch(_){}
@@ -49267,7 +49421,8 @@ function khHomeCard(pid){
     var cov = (B.imgs[KH_ID] && B.imgs[KH_ID].orig) || '';
     var r = R(e, pid), waiting = !!(e.wait && e.wait[pid]), left = seatsLeft(e), full = isFinite(left) && left<=0;
     var seats, btn;
-    if(r){ var n = 1 + gOf(r).length; seats = '✅ حجزك متأكد — '+n+(n>2?' مقاعد':' '+(n===2?'مقعدين':'مقعد')); btn = '<span class="kh-hc-btn ok" data-bk="khhome">🎟️ شوف حجزك</span>'; }
+    if(r && r.pend){ seats = '⏳ حجزك مستني النت'; btn = '<span class="kh-hc-btn wt" data-bk="khhome">⏳ شوف حجزك</span>'; }
+    else if(r){ var n = 1 + gOf(r).length; seats = '✅ حجزك متأكد — '+n+(n>2?' مقاعد':' '+(n===2?'مقعدين':'مقعد')); btn = '<span class="kh-hc-btn ok" data-bk="khhome">🎟️ شوف حجزك</span>'; }
     else if(waiting){ seats = '⏳ إنت في قايمة الانتظار'; btn = '<span class="kh-hc-btn wt" data-bk="khhome">⏳ تفاصيل الانتظار</span>'; }
     else if(full){ seats = '🪑 المقاعد خلصت'; btn = '<span class="kh-hc-btn wt" data-bk="khhome">⏳ ادخل قايمة الانتظار</span>'; }
     else { seats = isFinite(left) ? (left<=5 ? '🔥 آخر '+fmtNum(left)+' '+(left===1?'مقعد':(left===2?'مقعدين':'مقاعد'))+' — الحقوا' : '🪑 باقي '+fmtNum(left)+' من '+fmtNum(e.cap)+' مقعد') : '🪑 الحجز متاح'; btn = '<span class="kh-hc-btn" data-bk="khhome">🎟️ احجز الآن</span>'; }
@@ -49277,7 +49432,7 @@ function khHomeCard(pid){
       + '<div class="kh-hc" data-bk="khhome" role="button">'
       +   '<div class="kh-hc-img"'+(cov && cov!==KH_POSTER ? ' style="background-image:url('+cov+')"' : '')+'></div>'
       +   '<div class="kh-hc-b"><b>'+esc(e.title)+'</b>'
-      +     '<small>🏛️ '+esc(e.dest||'أسيوط')+'</small>'
+      +     '<small>🏛️ '+esc(destList(e).join(' · '))+'</small>'
       +     (e.price ? '<small>💰 السعر: '+esc(e.price)+'</small>' : '')
       +     '<small>📅 '+esc(longDate(e))+(e.time ? ' · ⏰ '+esc(timeTxt(e)) : '')+'</small>'
       +     '<span class="kh-hc-seats'+(hot?' hot':'')+'">'+seats+'</span>'
@@ -49313,8 +49468,8 @@ function khShow(e){
   var sp = ''; for(var i=0;i<12;i++){ sp += '<span class="kh-sp" style="left:'+(4+i*8)+'%;animation-delay:'+((i%6)*0.55+0.6).toFixed(2)+'s;animation-duration:'+(3.8+(i%4)*0.7).toFixed(1)+'s">'+(i%3===0?'✨':(i%3===1?'⭐':'🕯️'))+'</span>'; }
   var o = document.createElement('div'); o.id = 'kh-ov';
   o.innerHTML = sp + '<button type="button" class="kh-x" aria-label="إغلاق">✕</button>'
-    + '<div class="kh-card"><img src="'+KH_POSTER+'" alt="رحلة أسيوط لتسبحة كيهك"><div class="kh-shine"></div><button type="button" class="kh-cta" aria-label="احجز الآن"></button></div>'
-    + '<div class="kh-info">🏛️ '+esc(e.dest||'أسيوط')+' · ⏰ التجمع الساعة 3 في الكنيسة · '+(e.price ? '💰 '+esc(e.price)+' · ' : '')+'🪑 '+(full ? 'المقاعد خلصت — الضغط هيدخلك قايمة الانتظار' : (isFinite(left) ? 'باقي '+left+' من '+e.cap+' مقعد' : e.cap+' مقعد'))+'</div>';
+    + '<div class="kh-card"><img src="'+KH_POSTER+'" alt="رحلة الأديرة لتسبحة كيهك"><div class="kh-shine"></div><button type="button" class="kh-cta" aria-label="احجز الآن"></button></div>'
+    + '<div class="kh-info">🏛️ '+esc(destList(e).join(' · '))+' · ⏰ التجمع الساعة 3 في الكنيسة · '+(e.price ? '💰 '+esc(e.price)+' · ' : '')+'🪑 '+(full ? 'المقاعد خلصت — الضغط هيدخلك قايمة الانتظار' : (isFinite(left) ? 'باقي '+left+' من '+e.cap+' مقعد' : e.cap+' مقعد'))+'</div>';
   o.addEventListener('click', function(ev){ var t = ev.target; if(t.classList.contains('kh-x') || t===o){ khClose(); return; } if(t.closest && t.closest('.kh-card')) khOpenBook(); });
   document.body.appendChild(o);
 }
