@@ -64049,23 +64049,23 @@ loadCfg(true); kick();
 
 <script id="secretary-module">
 /* ===== أمين الاجتماع =====
-   شخص بصلاحية «عرض فقط»: يشوف المخدومين، النقاط والترتيب، حجوزات الرحلات والأمسيات، ومين حضر كل اجتماع.
-   - الأدمن بيفتحها من لوحة المنظمين (خانة «أمين الاجتماع») وبيحدد منها كود الدخول.
-   - الأمين بيدخل من شاشة دخول المنظمين (خانة «دخول أمين الاجتماع») بالكود ده، ومبيشوفش أي أداة تعديل.
-   الموديول ده مستقل: مبيكتبش في أي بيانات غير مفتاح الكود (glavera-secretary-v1). */
+   مخدوم معيّن (بيحدده الأدمن) بيظهرله في صفحته خانة «أمين الاجتماع»؛ بيضغط عليها ويكتب الكود فيدخل صفحة «عرض فقط»:
+   المخدومين، النقاط والترتيب، حجوزات الرحلات والأمسيات، ومين حضر كل اجتماع.
+   الأدمن بيعيّن الأمين ويحدد كوده من لوحة المنظمين ← «أمين الاجتماع». الموديول مبيكتبش غير مفتاح التعيين (glavera-secretary-v1). */
 (function(){
 'use strict';
 if(window.__secretary) return; window.__secretary = 1;
 
 var SK = 'glavera-secretary-v1', BK = 'glavera-booking-v1';
-var D = {cfg:{}, ev:{cats:[], events:[]}, loaded:false, loading:false, t:0, sig:''};
+var D = {cfg:{}, cfgLoaded:false, ev:{cats:[], events:[]}, loaded:false, loading:false, t:0, sig:''};
 var U = {tab:'home', cls:'all', open:{}, bk:'up', bkCat:'all', att:null, copy:{}};
 var fails = 0, lockedUntil = 0;
 
 var esc = function(s){ return escapeHtml(String(s==null?'':s)); };
 var ar = function(n){ try{ return Number(n).toLocaleString('ar-EG'); }catch(e){ return String(n); } };
 function parse(r){ if(!r || r.value==null) return null; try{ return typeof r.value==='string' ? JSON.parse(r.value) : r.value; }catch(e){ return null; } }
-function onPage(){ return state.view==='admin' && (!!state.secUnlocked || (!!state.adminUnlocked && !state.adminHub && state.adminTab==='secretary')); }
+function isSec(){ return !!(D.cfg && D.cfg.hash && D.cfg.pid!=null && state.pid!=null && String(D.cfg.pid)===String(state.pid)); }
+function onPage(){ return (state.view==='secview' && !!state.secUnlocked) || (state.view==='admin' && !!state.adminUnlocked && !state.adminHub && state.adminTab==='secretary'); }
 function typing(){ var a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 function dayLabel(ts){ if(!ts) return ''; try{ return new Date(ts).toLocaleDateString('ar-EG',{weekday:'long', day:'numeric', month:'long'}); }catch(e){ return ''; } }
 function shortDate(ts){ if(!ts) return ''; try{ return new Date(ts).toLocaleDateString('ar-EG',{day:'numeric', month:'short'}); }catch(e){ return ''; } }
@@ -64076,7 +64076,7 @@ async function loadAll(force, renderNow){
   if(D.loading) return;
   if(!force && D.loaded && Date.now()-D.t < 8000) return;
   D.loading = true;
-  try{ D.cfg = parse(await window.storage.get(SK, true)) || {}; }catch(e){}
+  try{ D.cfg = parse(await window.storage.get(SK, true)) || {}; D.cfgLoaded = true; }catch(e){}
   try{
     var o = parse(await window.storage.get(BK, true));
     if(o) D.ev = {cats:Array.isArray(o.cats)?o.cats:[], events:Array.isArray(o.events)?o.events:[]};
@@ -64179,7 +64179,7 @@ function copyBtn(key, text, label){ U.copy[key] = text; return '<button type="bu
 
 /* ---------- واجهة: مكونات صغيرة ---------- */
 function toolbar(sec){
-  var nm = D.cfg && D.cfg.name ? esc(D.cfg.name) : '';
+  var nm = esc(nameOf(state.pid) || '');
   return '<div class="sec-bar">'
     + (sec ? '<div class="sec-who"><span class="sec-who-ico">📋</span><div><b>أمين الاجتماع</b><small>'+(nm || 'عرض فقط — بدون تعديل')+'</small></div></div>'
            : '<div class="sec-note">👁️ نفس اللي بيشوفه أمين الاجتماع — عرض فقط</div>')
@@ -64351,16 +64351,19 @@ function tAtt(P){
   return out;
 }
 
-/* ---------- إعدادات الكود (للأدمن بس) ---------- */
+/* ---------- تعيين الأمين (للأدمن بس) ---------- */
 function adminCard(){
   if(!state.adminUnlocked) return '';
-  var on = !!(D.cfg && D.cfg.hash);
-  return '<div class="sec-h">🔑 صلاحية أمين الاجتماع</div><div class="card sec-card">'
-    + '<div class="sec-status '+(on?'on':'')+'">'+(on ? '✅ الدخول بالكود متفعّل'+(D.cfg.name?' — '+esc(D.cfg.name):'') : '⛔ لسه مفيش كود — الأمين مش هيقدر يدخل')+'</div>'
-    + '<label class="sec-lab" for="sec-cfg-name">اسم الأمين (اختياري)</label><input id="sec-cfg-name" class="field" maxlength="40" placeholder="مثال: أمين الاجتماع" value="'+esc((D.cfg&&D.cfg.name)||'')+'" />'
-    + '<label class="sec-lab" for="sec-cfg-code">كود الدخول (من ٤ لـ ٨ أرقام)</label><input id="sec-cfg-code" class="field" inputmode="numeric" dir="ltr" maxlength="8" placeholder="اكتب كود جديد" style="text-align:center;letter-spacing:3px" />'
-    + '<div class="sec-acts" style="margin-top:12px"><button type="button" class="btn btn-primary" style="flex:1" data-sec="savecfg">حفظ الكود</button>'+(on?'<button type="button" class="btn btn-ghost" style="flex:1;color:var(--danger)" data-sec="delcfg">إلغاء الصلاحية</button>':'')+'</div>'
-    + '<div class="sec-sub" style="margin-top:10px;line-height:1.7">الأمين بيدخل من شاشة «دخول المنظمين» ← خانة «دخول أمين الاجتماع» بالكود ده، وبيشوف بس (مفيش تعديل ولا حذف). غيّر الكود في أي وقت عشان تقطع دخوله القديم.</div></div>';
+  var on = !!(D.cfg && D.cfg.hash && D.cfg.pid!=null);
+  var opts = PARTICIPANTS.slice().sort(function(a,b){ return String(a.name).localeCompare(String(b.name), 'ar'); }).map(function(p){
+    return '<option value="'+esc(p.id)+'"'+(on && String(D.cfg.pid)===String(p.id)?' selected':'')+'>'+esc(p.name)+'</option>';
+  }).join('');
+  return '<div class="sec-h">🔑 تعيين أمين الاجتماع</div><div class="card sec-card">'
+    + '<div class="sec-status '+(on?'on':'')+'">'+(on ? '✅ الأمين الحالي: '+esc(nameOf(D.cfg.pid)) : '⛔ لسه ماحددتش أمين')+'</div>'
+    + '<label class="sec-lab" for="sec-cfg-pid">اختار المخدوم</label><select id="sec-cfg-pid" class="field"><option value="">— اختار —</option>'+opts+'</select>'
+    + '<label class="sec-lab" for="sec-cfg-code">كود الدخول (من ٤ لـ ٨ أرقام)'+(on?' — سيبه فاضي لو مش عايز تغيّره':'')+'</label><input id="sec-cfg-code" class="field" inputmode="numeric" dir="ltr" maxlength="8" placeholder="اكتب كود" style="text-align:center;letter-spacing:3px" />'
+    + '<div class="sec-acts" style="margin-top:12px"><button type="button" class="btn btn-primary" style="flex:1" data-sec="savecfg">حفظ</button>'+(on?'<button type="button" class="btn btn-ghost" style="flex:1;color:var(--danger)" data-sec="delcfg">إلغاء الأمين</button>':'')+'</div>'
+    + '<div class="sec-sub" style="margin-top:10px;line-height:1.7">هتظهر للمخدوم ده خانة «أمين الاجتماع» في صفحته، يدوس عليها ويكتب الكود فيدخل. هو بيشوف بس (مفيش تعديل ولا حذف). غيّر الكود أو الشخص في أي وقت.</div></div>';
 }
 
 /* ---------- الصفحة ---------- */
@@ -64375,36 +64378,54 @@ function secBody(sec){
 }
 function secPage(){ return '<div class="sec-wrap">'+secBody(true)+'</div>'; }
 
-/* ---------- ربط بلوحة المنظمين + شاشة الدخول ---------- */
+/* ---------- ربط بلوحة المنظمين + صفحة المخدوم ---------- */
 window.FXADMIN = window.FXADMIN || {};
 window.FXADMIN.secretary = function(){ return '<div class="sec-wrap">'+secBody(false)+'</div>'; };
 try{
   if(typeof ADMIN_HUB_ITEMS!=='undefined' && !ADMIN_HUB_ITEMS.some(function(x){ return x.tab==='secretary'; })){
     var at = -1; ADMIN_HUB_ITEMS.forEach(function(x,i){ if(x.tab==='structure') at = i; });
-    ADMIN_HUB_ITEMS.splice(at>-1 ? at+1 : ADMIN_HUB_ITEMS.length, 0, {group:'people', tab:'secretary', short:'المخدومين والنقاط والحجوزات والحضور — عرض فقط', desc:'صلاحية أمين الاجتماع: يشوف المخدومين والنقاط والترتيب وحجوزات الرحلات والأمسيات ومين حضر كل اجتماع، وتحديد كود دخوله', icon:'📋', label:'أمين الاجتماع', color:'linear-gradient(145deg,#F4B740,#FF6A88)'});
+    ADMIN_HUB_ITEMS.splice(at>-1 ? at+1 : ADMIN_HUB_ITEMS.length, 0, {group:'people', tab:'secretary', short:'تعيين الأمين ومتابعة المخدومين والنقاط والحجوزات والحضور', desc:'اختيار مخدوم يكون أمين الاجتماع وتحديد كوده؛ يظهرله في صفحته خانة يشوف منها المخدومين والنقاط والترتيب وحجوزات الرحلات والأمسيات ومين حضر كل اجتماع (عرض فقط)', icon:'📋', label:'أمين الاجتماع', color:'linear-gradient(145deg,#F4B740,#FF6A88)'});
   }
-}catch(e){ console.warn('secretary hub item', e); }
+  if(typeof NAV_TILE_ITEMS!=='undefined' && !NAV_TILE_ITEMS.some(function(x){ return x.page==='secview'; })){
+    NAV_TILE_ITEMS.push({page:'secview', icon:'📋', labelKey:'أمين الاجتماع', subKey:'ادخل بالكود وتابع المخدومين والحضور', color:'linear-gradient(145deg,#F4B740,#FF6A88)'});
+  }
+}catch(e){ console.warn('secretary hooks', e); }
 
-var _lock = window.renderAdminLock, _admin = window.renderAdmin;
-function lockExtra(){
-  var locked = Date.now() < lockedUntil;
-  return '<div class="card otp-card" style="margin-top:14px;"><div class="otp-lock">📋</div><div class="otp-title">دخول أمين الاجتماع</div><div class="otp-sub">بالكود اللي اتحدد لك من المنظمين — عرض فقط</div>'
-    + '<input class="field" id="sec-code" type="password" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="كود أمين الاجتماع" '+(locked?'disabled':'')+' style="text-align:center;margin-top:14px;letter-spacing:4px;" />'
+/* الخانة بتظهر للأمين المعيّن بس */
+var _hid = window.glvTileHidden;
+window.glvTileHidden = function(p){ if(p==='secview') return !isSec(); return _hid ? _hid.apply(this, arguments) : false; };
+
+window.FXVIEWS = window.FXVIEWS || {};
+function backRow(){ return '<div class="back-row"><button class="icon-btn" data-action="back">'+ICO.back+'</button><div class="back-title">أمين الاجتماع</div></div>'; }
+function codeScreen(){
+  var locked = Date.now() < lockedUntil, first = String(nameOf(state.pid)||'').split(' ')[0];
+  return backRow() + '<div class="card otp-card" style="margin-top:10px;"><div class="otp-lock">📋</div><div class="otp-title">أهلاً '+esc(first)+'</div><div class="otp-sub">اكتب كود أمين الاجتماع</div>'
+    + '<input class="field" id="sec-code" type="password" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="الكود" '+(locked?'disabled':'')+' style="text-align:center;margin-top:14px;letter-spacing:4px;" />'
     + '<button type="button" class="btn btn-primary" id="sec-login-btn" data-sec="login" style="margin-top:14px;width:100%;" '+(locked?'disabled':'')+'>دخول</button></div>';
 }
-if(typeof _lock==='function') window.renderAdminLock = function(){ return _lock.apply(this, arguments) + lockExtra(); };
-if(typeof _admin==='function') window.renderAdmin = function(){
-  if(!state.adminUnlocked && state.secUnlocked) return secPage();
-  return _admin.apply(this, arguments);
+window.FXVIEWS.secview = function(){
+  NM = {}; PARTICIPANTS.forEach(function(p){ NM[String(p.id)] = p.name; });
+  if(!D.cfgLoaded){ loadCfg(); return backRow() + '<div class="sec-loading">⏳ لحظة…</div>'; }
+  if(!isSec()){ state.secUnlocked = false; return backRow() + empty('🔒','الصفحة دي مش متاحة ليك','الصلاحية بتتحدد من المنظمين'); }
+  if(!state.secUnlocked) return codeScreen();
+  return secPage();
 };
-/* أي تنقّل برّه صفحة الأدمن بيقفل جلسة الأمين */
+
+/* أي تنقّل برّه صفحة الأمين بيقفل جلسته، فكل دخول بكود */
 ['goBack','go'].forEach(function(fn){
   var o = window[fn]; if(typeof o!=='function') return;
   window[fn] = function(){
-    if(state.secUnlocked && !(fn==='go' && arguments[0]==='admin')) state.secUnlocked = false;
+    if(state.secUnlocked && !(fn==='go' && arguments[0]==='secview')) state.secUnlocked = false;
     return o.apply(this, arguments);
   };
 });
+
+async function loadCfg(){
+  var was = isSec();
+  try{ D.cfg = parse(await window.storage.get(SK, true)) || {}; D.cfgLoaded = true; }catch(e){ return; }
+  var now = isSec();
+  if(was!==now && !typing() && (state.view==='profile' || state.view==='capabilities' || state.view==='secview')) render();
+}
 
 async function login(){
   if(Date.now() < lockedUntil){ showToast('استنى شوية وجرّب تاني', true); return; }
@@ -64412,38 +64433,44 @@ async function login(){
   var code = String((inp && inp.value) || '').trim();
   try{ if(typeof normalizeDigits==='function') code = normalizeDigits(code); }catch(e){}
   code = code.replace(/[^0-9]/g, '');
-  if(!code){ showToast('اكتب كود أمين الاجتماع', true); return; }
+  if(!code){ showToast('اكتب الكود', true); return; }
   if(btn){ btn.disabled = true; btn.textContent = 'بنتحقق…'; }
+  var resetBtn = function(){ if(btn){ btn.disabled = false; btn.textContent = 'دخول'; } };
   var cfg = null;
   try{ cfg = parse(await window.storage.get(SK, true)) || {}; }catch(e){ cfg = null; }
-  var resetBtn = function(){ if(btn){ btn.disabled = false; btn.textContent = 'دخول'; } };
   if(cfg===null){ showToast('مفيش اتصال — جرّب تاني', true); resetBtn(); return; }
-  if(!cfg.hash){ showToast('الدخول بالكود لسه متفعّلش — كلّم المنظمين', true); resetBtn(); return; }
+  D.cfg = cfg; D.cfgLoaded = true;
+  if(!isSec()){ showToast('الصلاحية دي مش متاحة ليك', true); render(); return; }
   var h = await sha256Hex('glv-sec|'+code);
   if(h !== cfg.hash){
     fails++;
-    if(fails>=5){ lockedUntil = Date.now()+60000; fails = 0; showToast('محاولات كتير غلط — استنى دقيقة', true); render(); setTimeout(function(){ if(state.view==='admin' && !state.adminUnlocked && !state.secUnlocked) render(); }, 60200); return; }
+    if(fails>=5){ lockedUntil = Date.now()+60000; fails = 0; showToast('محاولات كتير غلط — استنى دقيقة', true); render(); setTimeout(function(){ if(state.view==='secview' && !state.secUnlocked) render(); }, 60200); return; }
     showToast('الكود غلط', true); try{ vibrate([30,40,30]); }catch(e){}
     resetBtn(); if(inp){ inp.value = ''; inp.focus(); } return;
   }
-  fails = 0; D.cfg = cfg; state.secUnlocked = true; U.tab = 'home';
+  fails = 0; state.secUnlocked = true; U.tab = 'home';
   try{ vibrate(15); }catch(e){}
   render(); loadAll(true, true);
 }
 async function saveCfg(del){
   if(!state.adminUnlocked) return;
-  var nm = String((document.getElementById('sec-cfg-name')||{}).value || '').trim();
-  var code = String((document.getElementById('sec-cfg-code')||{}).value || '').replace(/[^0-9]/g, '');
   var obj;
-  if(del){ if(!confirm('تلغي صلاحية أمين الاجتماع؟ مش هيقدر يدخل تاني لحد ما تعمل كود جديد.')) return; obj = {name:'', hash:'', ts:Date.now()}; }
-  else{
-    if(code.length<4 || code.length>8){ showToast('الكود لازم يكون من ٤ لـ ٨ أرقام', true); return; }
-    obj = {name:nm, hash:await sha256Hex('glv-sec|'+code), ts:Date.now()};
+  if(del){
+    if(!confirm('تلغي أمين الاجتماع؟ الخانة هتختفي من صفحته.')) return;
+    obj = {pid:null, name:'', hash:'', ts:Date.now()};
+  }else{
+    var pid = String((document.getElementById('sec-cfg-pid')||{}).value || '');
+    var code = String((document.getElementById('sec-cfg-code')||{}).value || '').replace(/[^0-9]/g, '');
+    if(!pid){ showToast('اختار المخدوم الأول', true); return; }
+    var hash = D.cfg && D.cfg.hash;
+    if(code){ if(code.length<4 || code.length>8){ showToast('الكود لازم يكون من ٤ لـ ٨ أرقام', true); return; } hash = await sha256Hex('glv-sec|'+code); }
+    if(!hash){ showToast('اكتب كود للأمين', true); return; }
+    obj = {pid:pid, name:nameOf(pid), hash:hash, ts:Date.now()};
   }
   var ok = false;
   try{ ok = !!(await window.storage.set(SK, JSON.stringify(obj), true)); }catch(e){}
   if(!ok){ showToast('معرفتش أحفظ — اتأكد من النت', true); return; }
-  D.cfg = obj; showToast(del ? 'اتلغت الصلاحية' : 'اتحفظ كود أمين الاجتماع ✅'); render();
+  D.cfg = obj; showToast(del ? 'اتلغى الأمين' : 'اتعيّن '+obj.name+' أمين للاجتماع ✅'); render();
 }
 
 document.addEventListener('keydown', function(e){
@@ -64466,11 +64493,12 @@ document.addEventListener('click', function(e){
   else if(a==='delcfg') saveCfg(true);
   else if(a==='copy'){ var t = U.copy[d.k]; if(t) copyText(t).then(function(ok){ showToast(ok ? 'اتنسخت ✅' : 'معرفتش أنسخ', !ok); }); }
 });
+loadCfg();
 setInterval(function(){
   try{
     if(document.hidden) return;
-    if(state.secUnlocked && state.view!=='admin') state.secUnlocked = false;
-    if(onPage()) loadAll(true);
+    if(state.secUnlocked && state.view!=='secview') state.secUnlocked = false;
+    if(onPage()) loadAll(true); else loadCfg();
   }catch(e){}
 }, 20000);
 
