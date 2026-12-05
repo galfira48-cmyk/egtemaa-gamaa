@@ -48115,6 +48115,8 @@ function deadlinePassed(e){ var t = lastTs(e); return t!=null && Date.now()>t; }
 function isClosed(e){ return e.status==='closed' || deadlinePassed(e); }
 function seatsLeft(e){ return (+e.cap>0) ? Math.max(0, +e.cap - booked(e)) : Infinity; }
 function upcoming(e){ return !isPast(e); }
+/* «مين يشوف»: لو متحدد ناس، الفعالية مخفية عن الباقيين (إلا اللي حاجز بالفعل أو في الانتظار) */
+function evShown(e, pid){ var a = e && e.adTo; if(!Array.isArray(a) || !a.length) return true; if(a.map(String).indexOf(String(pid))>-1) return true; return !!((e.res||{})[pid] || (e.wait||{})[pid]); }
 function byDate(a,b){ var x = dt(a), y = dt(b); return (x?x.getTime():9e15) - (y?y.getTime():9e15); }
 function hoursTo(e){ var d = dt(e); return d ? (d.getTime()-Date.now())/36e5 : 9e9; }
 function mapsUrl(e){ if(e.dest) return ''; if(e.maps && /^https?:\/\//i.test(e.maps)) return e.maps; return e.place ? 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.place) : ''; }
@@ -48530,7 +48532,7 @@ window.FXVIEWS.book = function(){
   ensure();
   var pid = state.pid, cid = state.bkCat, c = cid ? cat(cid) : null;
   if(cid && !c){ state.bkCat = null; cid = null; }
-  var upc = B.events.filter(upcoming);
+  var upc = B.events.filter(function(x){ return upcoming(x) && evShown(x, pid); });
   if(c){
     var list = upc.filter(function(e){ return e.cat===c.id; }).sort(byDate);
     var one = list.length===1 ? list[0] : (state.bkEv ? list.filter(function(x){ return x.id===state.bkEv; })[0] : null);
@@ -48653,7 +48655,7 @@ function evAdmin(e){
     + '<button type="button" class="bk-btn sm ghost" data-bk="cap" data-id="'+esc(e.id)+'">✏️ السعة</button>'
     + '<button type="button" class="bk-btn sm" data-bk="edest" data-id="'+esc(e.id)+'">🏛️ مكان الرحلة ولينكه'+(e.destMaps?' ✅':'')+'</button>'
     + '<button type="button" class="bk-btn sm ghost" data-bk="bkset" data-id="'+esc(e.id)+'">⚙️ إعدادات الحجز</button>'
-    + (e.id===KH_ID ? '<button type="button" class="bk-btn sm" data-bk="adaud" data-id="'+esc(e.id)+'">📢 مين يشوف الإعلان ('+((e.adTo&&e.adTo.length)?e.adTo.length+' بس':'الكل')+')</button>' : '')
+    + (e.id===KH_ID ? '<button type="button" class="bk-btn sm" data-bk="adaud" data-id="'+esc(e.id)+'">📢 مين يشوف الرحلة ('+((e.adTo&&e.adTo.length)?e.adTo.length+' بس':'الكل')+')</button>' : '')
     + '<button type="button" class="bk-btn sm ghost" data-bk="eimg" data-id="'+esc(e.id)+'">🖼️ الغلاف</button>'
     + (im.cover ? '<button type="button" class="bk-btn sm" data-bk="ecrop" data-id="'+esc(e.id)+'">✂️ قص الغلاف</button>' : '')
     + '<button type="button" class="bk-btn sm ghost" data-bk="eph" data-id="'+esc(e.id)+'">📷 صور المكان'+((im.photos||[]).length?' ('+im.photos.length+')':'')+'</button>'
@@ -48837,6 +48839,7 @@ async function book(id, mode, ex){
   ex = ex || {};
   var pid = state.pid; if(!pid) return;
   var e0 = evt(id); if(!e0) return;
+  if(!evShown(e0, pid)){ showToast('الحجز ده مش متاح لحسابك', true); return; }
   if(bkOffline()) return bkQueue(e0, pid, ex);
   var d = dep(e0), paid = 0, via = '';
   if(d && mode==='visa'){ var ok0 = await chargeDeposit(e0, d); if(!ok0) return; paid = Date.now(); via = 'visa'; }
@@ -48889,6 +48892,7 @@ async function cancelBook(id){
 }
 async function joinWait(id, ex){
   ex = ex || {};
+  if(evt(id) && !evShown(evt(id), state.pid)){ showToast('الحجز ده مش متاح لحسابك', true); return; }
   if(bkOffline()){ showToast('قايمة الانتظار محتاجة نت', true); return; }
   var pid = state.pid; if(!pid) return; var res = 'x';
   await ju(KEY, function(o){ o = base(o); var e = o.events.find(function(y){ return y.id===id; }); if(!e){ res = 'nf'; return o; }
@@ -49276,7 +49280,7 @@ async function khSeedTick(){
 }
 setInterval(khSeedTick, 4000); setTimeout(khSeedTick, 1500);
 function khClose(){ var o = document.getElementById('kh-ov'); if(o) o.remove(); }
-window.khDirect = function(){ try{ if(state.view==='admin') return; var e = B.events.filter(function(x){ return x.id===KH_ID; })[0]; if(e && upcoming(e)){ state.bkCat = e.cat; state.bkEv = e.id; } }catch(_){} };
+window.khDirect = function(){ try{ if(state.view==='admin') return; var e = B.events.filter(function(x){ return x.id===KH_ID; })[0]; if(e && upcoming(e) && evShown(e, state.pid)){ state.bkCat = e.cat; state.bkEv = e.id; } }catch(_){} };
 function khOpenBook(){
   var e = B.events.filter(function(x){ return x.id===KH_ID; })[0]; khClose(); if(!e) return;
   state.bkCat = e.cat; state.bkEv = e.id; try{ go('book'); }catch(_){ render(); } try{ window.scrollTo(0,0); }catch(_){}
@@ -49476,13 +49480,13 @@ function khShow(e){
 function khAudSync(ov){
   var all = ov.querySelector('#kh-all').checked, n = ov.querySelectorAll('.kh-chk:checked').length;
   ov.querySelector('#kh-list').style.opacity = all ? '.4' : '1'; ov.querySelector('#kh-list').style.pointerEvents = all ? 'none' : 'auto';
-  ov.querySelector('#kh-cnt').textContent = all ? 'الإعلان هيظهر لكل المشاركين' : ('اخترت '+n+' مشارك');
+  ov.querySelector('#kh-cnt').textContent = all ? 'الرحلة هتظهر لكل المشاركين' : ('اخترت '+n+' مشارك');
 }
 function khAudience(id){
   var e = evt(id); if(!e) return;
   var sel = (e.adTo||[]).reduce(function(m,p){ m[p]=1; return m; }, {}), all = !(e.adTo && e.adTo.length);
   var rows = PARTICIPANTS.map(function(p){ return '<label class="kh-row" data-n="'+esc(String(p.name||'').toLowerCase())+'" style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer;"><input type="checkbox" class="kh-chk" value="'+esc(p.id)+'" '+(sel[p.id]?'checked':'')+' data-bk="adall"><span>'+esc(p.name)+'</span></label>'; }).join('');
-  overlay('bk-fm', '<div class="bk-fcard"><button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-ft">📢 مين يشوف الإعلان؟</div><div class="bk-fs">'+esc(e.title)+'</div>'
+  overlay('bk-fm', '<div class="bk-fcard"><button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-ft">📢 مين يشوف الرحلة ويحجز؟</div><div class="bk-fs">'+esc(e.title)+'</div>'
     + '<label style="display:flex;align-items:center;gap:8px;margin:10px 0;font-weight:700;"><input type="checkbox" id="kh-all" '+(all?'checked':'')+' data-bk="adall"> يظهر لكل المشاركين</label>'
     + '<div id="kh-list"><input id="kh-q" class="field" placeholder="🔍 دوّر على اسم" style="margin-bottom:8px;">'
     + '<div style="display:flex;gap:8px;margin-bottom:6px;"><button type="button" class="bk-btn sm ghost" data-bk="adpick" data-v="1">تحديد الكل</button><button type="button" class="bk-btn sm ghost" data-bk="adpick" data-v="0">مسح التحديد</button></div>'
@@ -49499,7 +49503,7 @@ function khAudSave(id, ov){
   var all = ov.querySelector('#kh-all').checked, ids = Array.prototype.map.call(ov.querySelectorAll('.kh-chk:checked'), function(c){ return c.value; });
   if(!all && !ids.length){ showToast('اختار مشارك واحد على الأقل أو سيبه للكل', true); return; }
   mut(id, function(x){ if(all) delete x.adTo; else x.adTo = ids; }).then(function(){
-    ov.remove(); showToast(all ? 'الإعلان هيظهر للكل 📢' : 'الإعلان هيظهر لـ '+ids.length+' مشارك بس 📢'); return refresh();
+    ov.remove(); showToast(all ? 'الرحلة هتظهر للكل 📢' : 'الرحلة هتظهر لـ '+ids.length+' مشارك بس 📢'); return refresh();
   });
 }
 async function khTick(){
