@@ -36334,7 +36334,7 @@ function attNewCfg(type, day, keepCode){
 }
 /* ===== كود QR ثابت للاجتماع: بيتطبع مرة واحدة ومبيتغيرش، واليوم بيتفتح لوحده بتاريخ النهارده ===== */
 const ATT_FIXED_TYPES = ['mass','meeting','praise'];
-function attFixedQr(type){ return ATT_FIXED_TYPES.indexOf(type)>=0; }
+function attFixedQr(type){ return ATT_FIXED_TYPES.indexOf(type)>=0 || !!ATT_TYPES[type]; }   /* كل الأنشطة (حتى اللي الأدمن بيضيفها) كودها ثابت */
 function attIsoOf(ts){ const d = new Date(ts), z = n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
 function attDaySid(iso){ return 'd'+String(iso).replace(/-/g,''); }
 function attStaleFixed(type, c){ return !!(c && attFixedQr(type) && c.startedAt && attIsoOf(c.startedAt) < attTodayISO()); }
@@ -37918,7 +37918,7 @@ async function attAdminAction(action, el){
     showConfirmDialog('هتبدأ جلسة جديدة بكود جديد وعدّاد من صفر'+(newPts>0?' وقيمتها '+newPts+' نقطة':' من غير نقاط')+'، والجلسة الحالية هتتحفظ في السجل. متأكد؟', async ()=>{
       const ok = await attCfgUpdate(o=>{
         const prev = o[type];
-        const n = attNewCfg(type, undefined, attFixedQr(type) && prev && prev.code);
+        const n = attNewCfg(type, undefined, prev && prev.code);
         if(newName) n.name = newName;
         n.open = !!prev.open; n.points = newPts;
         n.history = (prev.history||[]).concat([attDaySnap(prev)]).slice(-60);
@@ -38005,7 +38005,7 @@ async function attAdminAction(action, el){
     await (async ()=>{
       let freshSid = '';
       const ok = await attCfgUpdate(o=>{
-        const prev = o[type]; const n = attNewCfg(type, day, attFixedQr(type) && prev && prev.code); freshSid = n.sessionId;
+        const prev = o[type]; const n = attNewCfg(type, day, prev && prev.code); freshSid = n.sessionId;
         n.name = finalName; n.points = pts; n.open = openNow;
         n.history = prev ? (prev.history||[]).concat([attDaySnap(prev)]).slice(-60) : [];
         o[type] = n;
