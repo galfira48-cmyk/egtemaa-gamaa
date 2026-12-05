@@ -36363,8 +36363,7 @@ function attMine(pid, type){
 /* للمخدوم: لو اليوم المفتوح قديم (من يوم فات) نعرضه على إنه يوم النهارده — أول مسح بيفتحه فعلاً */
 function attViewCfg(type){
   const c = attCfg(type);
-  if(!c || !c.open || !attStaleFixed(type, c)) return c;
-  return Object.assign({}, c, { sessionId: attDaySid(attTodayISO()), name: attDefaultName(type), startedAt: attNowMs() });
+  return c;
 }
 function attDone(pid, type){
   const c = attViewCfg(type);
@@ -37012,17 +37011,6 @@ async function tryAttendance(codeRaw, typeArg){
     else showToast('كود الحضور غير صحيح أو منتهي', true);
     return false;
   }
-  if(attStaleFixed(type, c)){
-    /* الكود ثابت: أول مسح في يوم جديد بيفتح يوم النهارده لوحده (من غير ما الأدمن ينشئ يوم) */
-    if(viaCache){
-      c = Object.assign({}, c, { sessionId: attDaySid(attTodayISO()), name: attDefaultName(type), startedAt: attNowMs() });
-    } else {
-      const rolled = await attCfgUpdate(o=>{ attRollDay(o, type); });
-      if(!rolled){ showToast('تعذر فتح يوم النهارده — حاول مرة أخرى', true); return false; }
-      c = (ATT_CONFIG && ATT_CONFIG[type]) || c;
-      if(!c.open){ showToast('التسجيل في '+t.label+' مقفول حاليًا', true); render(); return false; }
-    }
-  }
   const pid = state.pid, rkey = attRecKey(pid, type, c.sessionId);
   let dup = false; const pts = attPtsOfCfg(type, c);
   if(viaCache){
@@ -37157,10 +37145,11 @@ function renderAdminAttendanceTabInner(){
     const sumHtml = attSummaryHtml(dRecs, total, day);
     if(isCur){
       const isShut = !!(c.closedAt && !c.open);
+      const effOpen = !!c.open;
       return `${head}
       <section class="dp">
         ${top}
-        <div class="dp-row"><div><b>استقبال الحضور</b><small>${c.open?'المخدومين يقدروا يمسحوا الكود دلوقتي':'مقفول — مفيش حد هيقدر يسجّل'}</small></div><button type="button" class="switch ${c.open?'on':''}" data-action="att-admin-toggle" data-type="${type}"></button></div>
+        <div class="dp-row"><div><b>استقبال الحضور</b><small>${effOpen?'المخدومين يقدروا يمسحوا الكود دلوقتي':'مقفول — مفيش حد هيقدر يسجّل'}</small></div><button type="button" class="switch ${effOpen?'on':''}" data-action="att-admin-toggle" data-type="${type}"></button></div>
         <div class="dp-qr"><div class="dp-qr-card"><div id="att-admin-qr"></div></div><div class="dp-code">${escapeHtml(c.code)}</div></div>
         <div class="dp-actions"><button type="button" class="btn btn-outline" data-action="att-admin-print" data-type="${type}">🖨️ طباعة</button><button type="button" class="btn btn-ghost" data-action="att-admin-regen" data-type="${type}">🔄 كود جديد</button></div>
       </section>
@@ -37239,7 +37228,7 @@ function renderAdminAttendanceTabInner(){
   if(nav.page==='audit') return attAuditHtml(type);
   /* ---------- صفحة النشاط ---------- */
   const isStale = !!c.startedAt && new Date(c.startedAt).toDateString() !== new Date(attNowMs()).toDateString();
-  const staleBanner = isStale ? (attFixedQr(type) ? `<div class="att-stale"><div class="att-stale-txt"><b>✅ الكود ثابت — اليوم بيتفتح لوحده</b><small>أول ما تفتح الاستقبال أو حد يمسح الكود بيتعمل يوم النهارده تلقائي (آخر يوم: ${escapeHtml(c.name||'')})</small></div></div>` : `<div class="att-stale"><div class="att-stale-txt"><b>⚠️ اليوم الحالي من تاريخ سابق</b><small>${escapeHtml(c.name||'')} · ${attFmtTime(c.startedAt)}</small></div><button type="button" class="btn btn-primary" data-action="att-admin-today" data-type="${type}">ابدأ يوم النهارده</button></div>`) : '';
+  const staleBanner = isStale ? (false ? '' : `<div class="att-stale"><div class="att-stale-txt"><b>⚠️ اليوم الحالي من تاريخ سابق</b><small>${escapeHtml(c.name||'')} · ${attFmtTime(c.startedAt)}</small></div><button type="button" class="btn btn-primary" data-action="att-admin-today" data-type="${type}">ابدأ يوم النهارده</button></div>`) : '';
   const formOpen = nav.page==='new';
   const cntSid = sid => Object.values(ATT_RECORDS||{}).filter(r=>r && r.type===type && r.sid===sid).length;
   const daysAll = [{sid:c.sessionId, name:c.name, t:c.startedAt, cur:true}].concat((c.history||[]).slice().reverse().map(h=>({sid:h.sessionId, name:h.name, t:h.startedAt, cur:false, open:!!h.open})));
@@ -48149,6 +48138,8 @@ function monShort(e){ var d = dt(e); return d ? d.toLocaleDateString('ar-EG',{mo
 function longDate(e){ var d = dt(e); return d ? d.toLocaleDateString('ar-EG',{weekday:'long', day:'numeric', month:'long'}) : ''; }
 function timeTxt(e){ if(!e.time) return ''; var d = dt(e); return d ? d.toLocaleTimeString('ar-EG',{hour:'numeric', minute:'2-digit'}) : e.time; }
 function gOf(r){ return (r && typeof r==='object' && Array.isArray(r.guests)) ? r.guests : []; }
+/* نقاط الحضور (بتتضاف للمخدوم لما الأدمن يمسح تذكرته): من إعدادات الفعالية، والافتراضي 70 لرحلة تسبحة كيهك */
+function attPtsEv(e){ if(!e) return 0; var v = (e.attPts!=null && e.attPts!=='' && isFinite(+e.attPts)) ? +e.attPts : (e.id==='ev_kiahk_asyut_2026' ? 70 : 0); return Math.max(0, Math.round(v)); }
 /* ===== حجز لشخص آخر قبل الحجز: قايمة مؤقتة لكل فعالية بتتبعت مع الحجز ===== */
 var PREG = {};
 function preList(id){ return (PREG[id]||[]).slice(); }
@@ -48485,9 +48476,11 @@ function extraFields(p, e){
   return '<div class="fx-sep">إعدادات متقدمة للحجز</div>'
     + '<label class="emp-lab" for="'+p+'last">آخر موعد للحجز (اختياري — بعده الحجز بيتقفل لوحده)</label><input id="'+p+'last" class="field" type="datetime-local" value="'+esc(e.lastBook||'')+'">'
     + '<label class="emp-lab" for="'+p+'stops">نقاط تجمع المواصلات — كل نقطة في سطر (سيبها فاضية لو مفيش مواصلات)</label><textarea id="'+p+'stops" class="field" rows="3" placeholder="مصر الجديدة — 5:00 م&#10;مدينة نصر — 5:20 م">'+esc(e.stops||'')+'</textarea>'
-    + '<label class="emp-lab" for="'+p+'prog">برنامج الأمسية — كل فقرة في سطر بالشكل: الوقت | الفقرة | المتحدث</label><textarea id="'+p+'prog" class="field" rows="4" placeholder="7:00 م | الاستقبال&#10;7:30 م | فقرة الترانيم | فريق الكورال&#10;8:15 م | كلمة الأمسية | أبونا فلان">'+esc(e.program||'')+'</textarea>';
+    + '<label class="emp-lab" for="'+p+'prog">برنامج الأمسية — كل فقرة في سطر بالشكل: الوقت | الفقرة | المتحدث</label><textarea id="'+p+'prog" class="field" rows="4" placeholder="7:00 م | الاستقبال&#10;7:30 م | فقرة الترانيم | فريق الكورال&#10;8:15 م | كلمة الأمسية | أبونا فلان">'+esc(e.program||'')+'</textarea>'
+    + '<label class="emp-lab" for="'+p+'attpts">🪙 نقاط الحضور — بتتضاف للمخدوم لما تمسح تذكرته (سيبها فاضية للافتراضي)</label><input id="'+p+'attpts" class="field" type="number" inputmode="numeric" min="0" max="1000" dir="ltr" placeholder="'+(e.id? attPtsEv(e) : 0)+'" value="'+esc(e.attPts!=null?e.attPts:'')+'">';
 }
-function readExtra(p){ return {lastBook:gv(p+'last'), stops:gv(p+'stops'), program:gv(p+'prog')}; }
+function readExtra(p){ return {lastBook:gv(p+'last'), stops:gv(p+'stops'), program:gv(p+'prog'), attPts:gv(p+'attpts')}; }
+function attPtsParse(v){ v = String(v==null?'':v).trim(); if(v==='') return null; var n = Math.round(+v); return (isFinite(n) && n>=0) ? Math.min(1000,n) : null; }
 function openBkSet(id){
   var e = evt(id); if(!e) return;
   overlay('bk-fm', '<div class="bk-fcard"><button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-ft">⚙️ إعدادات الحجز</div><div class="bk-fs">'+esc(e.title)+'</div>'
@@ -48723,6 +48716,7 @@ function evAdmin(e){
     + (wl.length ? '<details class="bk-det"><summary>⏳ قايمة الانتظار ('+wl.length+')</summary>'+wrows+'</details>' : '')
     + '<div class="bk-aacts"><button type="button" class="bk-btn sm" data-bk="manifest" data-id="'+esc(e.id)+'">🚌 قايمة الركاب</button><button type="button" class="bk-btn sm" data-bk="scan" data-id="'+esc(e.id)+'">📷 مسح التذاكر</button>'
     + '<button type="button" class="bk-btn sm ghost" data-bk="remind" data-id="'+esc(e.id)+'">🔔 ذكّر المحجوزين</button>'
+    + (isPast(e)||isClosed(e)||seatsLeft(e)===0 ? '' : '<button type="button" class="bk-btn sm" data-bk="nudge" data-id="'+esc(e.id)+'">⏳ نبّه اللي لسه ما حجزوش</button>')
     + '<button type="button" class="bk-btn sm ghost" data-bk="msg" data-id="'+esc(e.id)+'">📣 رسالة للحاجزين</button>'
     + '<button type="button" class="bk-btn sm ghost" data-bk="estats" data-id="'+esc(e.id)+'">📊 إحصائيات</button>'
     + '<button type="button" class="bk-btn sm ghost" data-bk="toggle" data-id="'+esc(e.id)+'">'+(open?'🔒 اقفل':'🔓 افتح')+'</button>'
@@ -48992,6 +48986,7 @@ async function addEvent(){
   if(dLink && !dName) dName = 'مكان الرحلة';
   var ev = {id:uid('ev'), cat:c, title:title, date:date, time:gv('bk-time'), place:gv('bk-place'), dest:dName, destMaps:dLink, price:gv('bk-price'), desc:gv('bk-desc'),
     cap:Math.max(0, Math.min(2000, parseInt(gv('bk-cap'),10)||0)), deposit:Math.max(0, Math.min(100000, parseInt(gv('bk-dep'),10)||0)), status:'open', at:Date.now(), res:{}, wait:{}, att:{}, lastBook:gv('bk-last'), stops:gv('bk-stops'), program:gv('bk-prog')};
+  var ap1 = attPtsParse(gv('bk-attpts')); if(ap1!==null) ev.attPts = ap1;
   await ju(KEY, function(o){ o = base(o); o.events.push(ev); return o; });
   if(PI.cover || PI.photos.length){ var pc = PI.cover, po = PI.orig, pp = PI.photos.slice(); await saveImgs(ev.id, function(o){ if(pc){ o.cover = pc; if(po) o.orig = po; } o.photos = pp; }); }
   PI = {cover:null, orig:null, photos:[]};
@@ -49156,10 +49151,19 @@ function openScanner(id){
     var x = evt(id), r = x && R(x, pid);
     if(!r){ say('bad','❌ مفيش حجز ليه في الفعالية دي'); return; }
     if((x.att||{})[pid]){ say('warn','⚠️ <b>'+esc(pname(pid))+'</b> اتسجّل حضوره قبل كده'); return; }
-    await mut(id, function(y){ y.att = y.att || {}; if(!y.att[pid]) y.att[pid] = Date.now(); });
+    var first = false;
+    await mut(id, function(y){ y.att = y.att || {}; first = !y.att[pid]; if(first) y.att[pid] = Date.now(); });
+    var apts = attPtsEv(x), awarded = 0;
+    if(first && apts>0){
+      try{
+        var ar = await adjustSharedNumber('glavera-bonus', pid, apts);
+        if(ar==='ok'){ awarded = apts; try{ BONUS = await loadBonus(); }catch(_){}
+          try{ pushNotification(pid, '✅ اتسجّل حضورك في «'+x.title+'» وكسبت '+apts+' نقطة 🪙', '🪙'); }catch(_){} }
+      }catch(_){}
+    }
     await load(true);
     var unpaid = dep(x) && !r.paid;
-    say(unpaid?'warn':'ok', (unpaid?'⚠️':'✅')+' <b>'+esc(pname(pid))+'</b> — اتسجّل الحضور'+(unpaid?'<br>العربون لسه ما اتدفعش ('+dep(x)+' نقطة)':''));
+    say(unpaid?'warn':'ok', (unpaid?'⚠️':'✅')+' <b>'+esc(pname(pid))+'</b> — اتسجّل الحضور'+(awarded?' <b>+'+awarded+' نقطة 🪙</b>':(first && apts>0 ? '<br>⚠️ الحضور اتسجّل بس النقاط ما اتضافتش — ضيفها يدويًا':''))+(unpaid?'<br>العربون لسه ما اتدفعش ('+dep(x)+' نقطة)':''));
     try{ SND.coinChime(); }catch(_){} try{ vibrate(40); }catch(_){}
     cnt();
   }
@@ -49251,7 +49255,7 @@ document.addEventListener('click', function(ev){
   else if(a==='msg') openMsg(id);
   else if(a==='msgsend') sendMsg(id);
   else if(a==='bkset') openBkSet(id);
-  else if(a==='bksave'){ var x0 = readExtra('bke-'), pr0 = gv('bke-price'), ov0 = el.closest('.bk-ov'); mut(id, function(e){ e.price = pr0; e.lastBook = x0.lastBook; e.stops = x0.stops; e.program = x0.program; }).then(function(){ if(ov0) ov0.remove(); showToast('اتحفظت إعدادات الحجز ✅'); return refresh(); }); }
+  else if(a==='bksave'){ var x0 = readExtra('bke-'), pr0 = gv('bke-price'), ov0 = el.closest('.bk-ov'); mut(id, function(e){ e.price = pr0; e.lastBook = x0.lastBook; e.stops = x0.stops; e.program = x0.program; var ap0 = attPtsParse(x0.attPts); if(ap0===null) delete e.attPts; else e.attPts = ap0; }).then(function(){ if(ov0) ov0.remove(); showToast('اتحفظت إعدادات الحجز ✅'); return refresh(); }); }
   else if(a==='leavewait') mut(id, function(e){ if(e.wait) delete e.wait[state.pid]; if(e.wi) delete e.wi[state.pid]; }).then(refresh);
   else if(a==='add') addEvent();
   else if(a==='addcat') addCat();
@@ -49275,6 +49279,15 @@ document.addEventListener('click', function(ev){
   else if(a==='markpaid'){ var e3 = evt(id); mut(id, function(x){ var rr = R(x, pid); if(rr){ rr.paid = Date.now(); rr.via = rr.via||'cash'; x.res[pid] = rr; } }).then(function(){ try{ pushNotification(pid, '✅ اتأكد استلام عربونك في «'+(e3?e3.title:'')+'»', '💵'); }catch(_){} showToast('اتأكد العربون ✅'); return refresh(); }); }
   else if(a==='att') mut(id, function(x){ x.att = x.att||{}; if(x.att[pid]) delete x.att[pid]; else x.att[pid] = Date.now(); }).then(refresh);
   else if(a==='scan') openScanner(id);
+  else if(a==='nudge'){ var en = evt(id); if(!en) return;
+    if(isPast(en) || isClosed(en)){ showToast('الحجز مقفول', true); return; }
+    var lfn = seatsLeft(en); if(lfn===0){ showToast('العدد اكتمل', true); return; }
+    var tg = PARTICIPANTS.filter(function(p){ var k = String(p.id); return !(en.res||{})[k] && !(en.wait||{})[k] && evShown(en, k); });
+    if(!tg.length){ showToast('كل المشاركين حاجزين بالفعل', true); return; }
+    if(!confirm('تبعت تنبيه لـ '+tg.length+' مشارك لسه ما حجزوش في «'+en.title+'»؟')) return;
+    var nmsg = (isFinite(lfn) ? '🔥 باقي '+fmtNum(lfn)+' '+(lfn<=10?'أماكن':'مكان')+' بس في «'+en.title+'» — احجز مكانك قبل ما العدد يكتمل!' : '🎟️ الحجز مفتوح في «'+en.title+'» — احجز مكانك دلوقتي!') + (whenTxt(en)?' ('+whenTxt(en)+')':'');
+    tg.forEach(function(p){ try{ pushNotification(p.id, nmsg, '⏳'); }catch(_){} });
+    showToast('اتبعت التنبيه لـ '+tg.length+' مشارك 🔔'); }
   else if(a==='remind'){ var e4 = evt(id); if(!e4) return; var ks = Object.keys(e4.res||{}); if(!ks.length){ showToast('مفيش محجوزين', true); return; }
     ks.forEach(function(p){ var rr = R(e4, p); pushNotification(p, '⏰ تذكير: «'+e4.title+'» '+(whenTxt(e4)||longDate(e4))+(e4.time?' الساعة '+timeTxt(e4):'')+(e4.place?' — 📍 '+e4.place:'')+(dep(e4)&&!rr.paid?' — متنساش العربون ('+dep(e4)+' نقطة)':''), '⏰'); });
     showToast('اتبعت التذكير لـ '+ks.length+' مشارك 🔔'); }
@@ -63615,6 +63628,8 @@ function daysFor(type){
     var nd = new Date(t); nd.setHours(12,0,0,0);
     out.push({ sid:sid, name:'', ts:nd.getTime(), pts:defPts, cal:1 });
   }
+  /* طلب نقاط الاجتماع: أيام الخميس بس */
+  if(type==='meeting') out = out.filter(function(d){ return d.ts && new Date(d.ts).getDay()===4; });
   return out.sort(function(a,b){ return b.ts-a.ts; }).slice(0,45);
 }
 function pendingSids(type){
