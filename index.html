@@ -64493,7 +64493,113 @@ document.addEventListener('click', function(e){
   else if(a==='delcfg') saveCfg(true);
   else if(a==='copy'){ var t = U.copy[d.k]; if(t) copyText(t).then(function(ok){ showToast(ok ? 'اتنسخت ✅' : 'معرفتش أنسخ', !ok); }); }
 });
-loadCfg();
+/* ---------- اختيار الدخول: حسابي / أمين الاجتماع ---------- */
+var CHOSEN = {pid:null, ts:0}, WANT = {pid:null, ts:0};
+function up(c){ return String(c==null?'':c).trim().toUpperCase(); }
+function fresh(o, pid){ return o.pid===pid && Date.now()-o.ts < 120000; }
+function secActive(){ return !!(D.cfg && D.cfg.hash && D.cfg.pid!=null); }
+function isSecPid(pid){ return secActive() && up(D.cfg.pid)===up(pid); }
+
+function openChooser(pid, cb){
+  var old = document.getElementById('sec-choose-ov'); if(old) old.remove();
+  var p = null; try{ p = PARTICIPANTS.filter(function(x){ return up(x.id)===pid; })[0]; }catch(e){}
+  p = p || {};
+  var nm = p.name || 'حسابي';
+  state._secChoosing = true; state._gating = true;
+  var ov = document.createElement('div');
+  ov.id = 'sec-choose-ov'; ov.className = 'sec-choose-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
+  ov.innerHTML = '<div class="sec-choose-card"><div class="sec-choose-grab"></div>'
+    + '<div class="sec-choose-t">تدخل بأنهي حساب؟</div>'
+    + '<button type="button" class="sec-choose-btn" data-sc="me">'+meAvatarHtml({name:nm, photo:p.photo||''}, 'sec-av')
+    + '<span class="sec-nm"><b>'+esc(nm)+'</b><small>حسابي كمخدوم</small></span><span class="sec-chev l">‹</span></button>'
+    + '<button type="button" class="sec-choose-btn sec" data-sc="sec"><span class="sec-who-ico">📋</span>'
+    + '<span class="sec-nm"><b>أمين الاجتماع</b><small>متابعة المخدومين والحضور — بكود الأمين</small></span><span class="sec-chev l">‹</span></button>'
+    + '<button type="button" class="sec-choose-x" data-sc="x">إلغاء</button></div>';
+  document.body.appendChild(ov);
+  function close(){ if(ov.parentNode) ov.remove(); state._secChoosing = false; state._gating = false; }
+  ov.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-sc]') : null;
+    if(!b){ if(e.target===ov) close(); return; }
+    var m = b.dataset.sc; close(); if(m==='x') return; cb(m);
+  });
+}
+
+/* كل مسارات الدخول بتعدّي على doLoginWithCode: لو الحساب هو الأمين المعيّن نسأله هيدخل بإيه */
+var _dlc = window.doLoginWithCode;
+if(typeof _dlc==='function'){
+  window.doLoginWithCode = function(code, opts){
+    var self = this, args = arguments, pid = up(code);
+    if(opts || fresh(CHOSEN, pid)) return _dlc.apply(self, args);
+    if(state._secChoosing) return;
+    var decide = function(){
+      state._secChoosing = false;
+      if(!isSecPid(pid)) return _dlc.apply(self, args);
+      openChooser(pid, function(mode){
+        CHOSEN = {pid:pid, ts:Date.now()};
+        if(mode==='sec') WANT = {pid:pid, ts:Date.now()};
+        _dlc.call(self, code);
+      });
+    };
+    if(D.cfgLoaded) return decide();
+    state._secChoosing = true;
+    Promise.race([loadCfg(), new Promise(function(r){ setTimeout(r, 2500); })]).then(decide, decide);
+  };
+}
+/* بعد ما الدخول يكمل بنفتح صفحة الأمين (شاشة الكود) لو اختار «أمين الاجتماع» */
+var _dln = window.doLoginWithCodeNow;
+if(typeof _dln==='function'){
+  window.doLoginWithCodeNow = function(code){
+    var r = _dln.apply(this, arguments);
+    try{
+      var pid = up(code);
+      if(fresh(WANT, pid) && state.pid && up(state.pid)===pid && state.view==='profile'){
+        WANT = {pid:null, ts:0}; go('secview');
+      }
+    }catch(e){}
+    return r;
+  };
+}
+/* كارت «أمين الاجتماع» تحت كارت الحساب في شاشة الدخول */
+var _sah = window.savedAccountsHtml;
+if(typeof _sah==='function'){
+  window.savedAccountsHtml = function(){
+    var h = _sah.apply(this, arguments);
+    try{
+      if(!h || !secActive()) return h;
+      var t = document.createElement('template'); t.innerHTML = h;
+      var pid = String(D.cfg.pid).replace(/"/g, '');
+      var card = t.content.querySelector('.sa-card[data-pid="'+pid+'"]');
+      if(!card) return h;
+      var x = document.createElement('div');
+      x.className = 'sa-card sa-sec'; x.setAttribute('role','button'); x.setAttribute('tabindex','0');
+      x.setAttribute('data-action','saved-sec-login'); x.setAttribute('data-pid', pid);
+      x.innerHTML = '<div class="sa-av sa-av-ini">📋</div><div class="sa-info"><div class="sa-name">أمين الاجتماع</div><div class="sa-sub">متابعة المخدومين والحضور</div></div><div class="sa-go">دخول</div>';
+      card.parentNode.insertBefore(x, card.nextSibling);
+      return t.innerHTML;
+    }catch(e){ return h; }
+  };
+}
+document.addEventListener('click', function(e){
+  var el = e.target && e.target.closest ? e.target.closest('[data-action="saved-sec-login"]') : null; if(!el) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  var pid = up(el.dataset.pid);
+  CHOSEN = {pid:pid, ts:Date.now()}; WANT = {pid:pid, ts:Date.now()};
+  try{ savedAccountLogin(el.dataset.pid); }catch(err){ console.error(err); }
+}, true);
+var cs = document.createElement('style');
+cs.textContent = [
+'.sec-choose-ov{position:fixed;inset:0;z-index:100000;display:flex;align-items:flex-end;justify-content:center;background:rgba(8,6,30,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}',
+'.sec-choose-card{width:100%;max-width:480px;background:var(--bg,#14123f);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -18px 50px -12px rgba(0,0,0,.6)}',
+'.sec-choose-grab{width:44px;height:5px;border-radius:3px;background:var(--border);margin:2px auto 14px}',
+'.sec-choose-t{font-family:Cairo,sans-serif;font-weight:800;font-size:17px;text-align:center;margin-bottom:14px;color:var(--text)}',
+'.sec-choose-btn{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;margin-bottom:10px;border-radius:18px;background:var(--a-card-bg,var(--bg-2));border:1px solid var(--border);cursor:pointer;color:var(--text);-webkit-tap-highlight-color:transparent}',
+'.sec-choose-btn:active{transform:scale(.98)}',
+'.sec-choose-btn.sec{border-color:var(--gold-2)}',
+'.sec-choose-x{all:unset;display:block;width:100%;text-align:center;padding:10px;color:var(--text-muted);font:700 13px Cairo,sans-serif;cursor:pointer}',
+'.sa-sec .sa-av{display:flex;align-items:center;justify-content:center;font-size:22px;background:linear-gradient(145deg,#F4B740,#FF6A88)!important}'
+].join('\n');
+document.head.appendChild(cs);
+loadCfg().then(function(){ try{ if(state.view==='login' && secActive() && !typing()) render(); }catch(e){} });
 setInterval(function(){
   try{
     if(document.hidden) return;
