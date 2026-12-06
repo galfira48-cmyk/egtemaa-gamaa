@@ -511,23 +511,25 @@ body:has(.snp) .room-chat-launcher:not(.open),body:has(.snp) .att-fab{display:no
   .bk-ag-foot{ margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,.1); }
   @media (min-width:900px){ .bk-ag{ grid-template-columns:repeat(4,1fr); } .bk-ag-main{ grid-template-columns:1fr 1fr; } .bk-ag-foot{ grid-template-columns:1fr 1fr; } }
   /* ---------- booked participants: tiles + details sheet ---------- */
-  .bk-acard .bk-tiles{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
-  @media (min-width:700px){ .bk-acard .bk-tiles{ grid-template-columns:repeat(4,1fr); } }
-  @media (min-width:1100px){ .bk-acard .bk-tiles{ grid-template-columns:repeat(6,1fr); } }
-  .bk-acard .bk-tile{ font:inherit; color:inherit; display:flex; flex-direction:column; align-items:center; gap:5px; padding:10px 6px 9px; border-radius:16px; cursor:pointer; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); text-align:center; min-width:0; position:relative; }
+  .bk-acard .bk-tiles{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:8px; }
+  @media (min-width:700px){ .bk-acard .bk-tiles{ grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  @media (min-width:1100px){ .bk-acard .bk-tiles{ grid-template-columns:repeat(6,minmax(0,1fr)); } }
+  .bk-acard .bk-tile{ display:flex !important; flex-direction:column; align-items:center; justify-content:flex-start; gap:6px; padding:10px 6px 9px !important; min-height:0 !important; height:auto !important; aspect-ratio:auto !important; border-radius:14px !important; cursor:pointer; background:rgba(255,255,255,.07) !important; background-image:none !important; border:1px solid rgba(255,255,255,.13) !important; box-shadow:none !important; text-align:center; position:relative; color:inherit; overflow:visible !important; -webkit-tap-highlight-color:transparent; }
+  .bk-acard .bk-tile::before, .bk-acard .bk-tile::after{ display:none !important; }
   .bk-acard .bk-tile:active{ transform:scale(.97); }
-  .bk-acard .bk-tile.came{ border-color:rgba(95,224,164,.6); background:rgba(95,224,164,.1); }
-  .bk-acard .bk-tile b{ font-size:12.5px; line-height:1.25; font-weight:800; width:100%; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .bk-acard .bk-tile.came{ border-color:rgba(95,224,164,.65) !important; background:rgba(95,224,164,.12) !important; }
+  .bk-acard .bk-tile .fx-av, .bk-acard .bk-tile .me-av{ width:46px !important; height:46px !important; min-width:46px; font-size:15px !important; flex:none; margin:0 !important; }
+  .bk-acard .bk-tile .bk-tn{ display:block; width:100%; font-size:12.5px; font-weight:800; line-height:1.35; word-break:break-word; overflow-wrap:anywhere; }
   .bk-acard .bk-tile .bk-tc{ font-style:normal; font-size:10.5px; font-weight:800; padding:1px 8px; border-radius:12px; background:rgba(128,128,160,.22); }
   .bk-acard .bk-tile .bk-tc.ok{ color:#0e6b3f; background:#C8F7DB; } .bk-acard .bk-tile .bk-tc.wn{ color:#8a3a00; background:#FFE3B8; }
-  .bk-acard .bk-tile .bk-tg{ position:absolute; top:6px; left:6px; font-style:normal; font-size:10px; font-weight:800; opacity:.85; }
+  .bk-acard .bk-tile .bk-tg{ position:absolute; top:5px; left:6px; font-style:normal; font-size:10px; font-weight:800; opacity:.9; }
   .bk-rs-card{ width:min(92vw,420px); max-height:86vh; overflow:auto; border-radius:24px; padding:20px 18px 18px; background:linear-gradient(180deg,#1b2557,#10173d); border:1px solid rgba(233,181,74,.45); box-shadow:0 30px 70px -20px rgba(0,0,0,.7); color:#fff; }
   .bk-rs-top{ display:flex; align-items:center; gap:12px; } .bk-rs-top b{ display:block; font-size:18px; font-weight:900; line-height:1.3; } .bk-rs-top small{ opacity:.7; font-size:12px; }
   .bk-rs-info{ display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
   .bk-rs-l{ flex:1 1 140px; text-align:center; padding:10px; border-radius:14px; background:rgba(255,255,255,.09); color:#fff; text-decoration:none; font-weight:800; font-size:14px; } .bk-rs-l.wa{ background:rgba(37,184,101,.22); } .bk-rs-l.off{ opacity:.6; }
   .bk-rs-bs{ display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; } .bk-rs-g{ margin-top:10px; font-size:13px; opacity:.9; line-height:1.6; }
   .bk-rs-acts{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
-  .bk-rs-b{ font:inherit; display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 6px; border-radius:16px; cursor:pointer; font-size:13px; font-weight:800; color:#fff; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14); }
+  .bk-rs-b{ background-image:none; box-shadow:none; font:inherit; display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 6px; border-radius:16px; cursor:pointer; font-size:13px; font-weight:800; color:#fff; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14); }
   .bk-rs-b span{ font-size:20px; } .bk-rs-b.danger{ color:#ff9aa6; border-color:rgba(255,120,140,.4); background:rgba(255,80,110,.1); }
   a,button,input{font-family:inherit;}
   button{cursor:pointer; border:none; background:none; color:inherit;}
@@ -48755,9 +48757,9 @@ function bkTilesHtml(e){
   var d = dep(e);
   return Object.keys(e.res||{}).map(function(pid){
     var r = R(e, pid), came = (e.att||{})[pid], full = String(r.name||pname(pid)||'').trim(), sh = full.split(/\s+/).slice(0,2).join(' ');
-    var chip = came ? '<i class="bk-tc ok">✅ حضر</i>' : (d ? (r.paid ? '<i class="bk-tc ok">💳 دفع</i>' : '<i class="bk-tc wn">⏳ عربون</i>') : '<i class="bk-tc">محجوز</i>');
+    var chip = came ? '<i class="bk-tc ok">✅ حضر</i>' : (d ? (r.paid ? '<i class="bk-tc ok">💳 دفع</i>' : '<i class="bk-tc wn">⏳ عربون</i>') : '');
     var gn = gOf(r).length;
-    return '<button type="button" class="bk-tile'+(came?' came':'')+'" data-bk="rowinfo" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'">'+av(person(pid))+'<b>'+esc(sh)+'</b>'+chip+(gn?'<i class="bk-tg">👥 +'+gn+'</i>':'')+'</button>';
+    return '<div role="button" tabindex="0" class="bk-tile'+(came?' came':'')+'" data-bk="rowinfo" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'">'+av(person(pid))+'<span class="bk-tn">'+esc(sh)+'</span>'+chip+(gn?'<i class="bk-tg">+'+gn+' 👥</i>':'')+'</div>';
   }).join('');
 }
 function bkAddHtml(e){
@@ -49200,7 +49202,7 @@ function bkRowSheet(e, pid, r){
   var d = dep(e), came = (e.att||{})[pid], ph = String(r.phone||khAccPhone(pid)||'').replace(/\D/g,''), g = gOf(r);
   var wph = ph; if(wph.charAt(0)==='0' && wph.length===11) wph = '2'+wph;
   var nm = r.name||pname(pid), idA = esc(e.id), idP = esc(pid);
-  var act = function(a, ic, lab, cls){ return '<button type="button" class="bk-rs-b'+(cls?' '+cls:'')+'" data-bk="'+a+'" data-id="'+idA+'" data-pid="'+idP+'"><span>'+ic+'</span>'+lab+'</button>'; };
+  var act = function(a, ic, lab, cls){ return '<div role="button" tabindex="0" class="bk-rs-b'+(cls?' '+cls:'')+'" data-bk="'+a+'" data-id="'+idA+'" data-pid="'+idP+'"><span>'+ic+'</span>'+lab+'</div>'; };
   var ov = overlay('bk-rs', '<button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-rs-card">'
     + '<div class="bk-rs-top">'+av(person(pid))+'<div><b>'+esc(nm)+'</b>'+(r.name && r.name!==pname(pid) ? '<small>حساب: '+esc(pname(pid))+'</small>' : '')+'</div></div>'
     + '<div class="bk-rs-info">'
