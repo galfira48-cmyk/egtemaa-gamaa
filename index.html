@@ -48380,7 +48380,11 @@ function actHtml2(e){
     return steps + sum + gedit + '<div class="bk2-ctas">'+cta+ics+'</div>'
       + '<div class="bk2-tools">'+(!isPast(e)?'<button type="button" class="bk2-tool" data-bk="editbook" data-id="'+id+'">✏️ تعديل</button>':'')+share+'<button type="button" class="bk2-tool danger" data-bk="cancel" data-id="'+id+'">إلغاء الحجز</button></div>';
   }
-  if(isClosed(e)) return '<div class="bk2-state off">'+(e.status!=='closed'&&deadlinePassed(e)?'⏰ انتهى موعد الحجز':'🔒 الحجز مقفول')+'</div>'+(share?'<div class="bk2-tools">'+share+'</div>':'');
+  if(isClosed(e)){
+    var clTxt = (e.status!=='closed'&&deadlinePassed(e)?'⏰ انتهى موعد الحجز':'🔒 الحجز مقفول');
+    if(wi>-1) return '<div class="bk2-state wn">⏳ أنت في قايمة الانتظار — رقمك '+fmtNum(wi+1)+' من '+fmtNum(wl.length)+'</div><div class="bk2-tools"><button type="button" class="bk2-tool" data-bk="leavewait" data-id="'+id+'">خروج من القايمة</button>'+share+'</div>';
+    return '<div class="bk2-state off">'+clTxt+'</div>'+(!isPast(e) ? '<div class="bk2-ctas"><button type="button" class="bk2-cta" data-bk="joinwait" data-id="'+id+'"><span>⏳ ضيفني في قايمة الانتظار</span><small>هنبلغك لو اتفتح مكان</small></button></div>' : '')+(share?'<div class="bk2-tools">'+share+'</div>':'');
+  }
   if(seatsLeft(e)===0){
     if(wi>-1) return '<div class="bk2-state wn">⏳ أنت في قايمة الانتظار — رقمك '+fmtNum(wi+1)+' من '+fmtNum(wl.length)+'</div><div class="bk2-tools"><button type="button" class="bk2-tool" data-bk="leavewait" data-id="'+id+'">خروج من القايمة</button>'+share+'</div>';
     return '<div class="bk2-state off">😔 اكتمل العدد'+(wl.length?' — '+fmtNum(wl.length)+' في الانتظار':'')+'</div><div class="bk2-ctas"><button type="button" class="bk2-cta" data-bk="joinwait" data-id="'+id+'"><span>⏳ ضيفني في قايمة الانتظار</span><small>هنبلغك لو فضي مكان</small></button></div>'+(share?'<div class="bk2-tools">'+share+'</div>':'');
@@ -48477,7 +48481,7 @@ function openBookForm(id, mode, edit){
   var r = edit ? R(e, pid) : null; if(edit && !r) return;
   if(!edit){
     if(isPast(e)){ showToast('الفعالية خلصت', true); return; }
-    if(isClosed(e)){ showToast(deadlinePassed(e) ? 'انتهى موعد الحجز' : 'الحجز مقفول', true); return; }
+    if(isClosed(e) && mode!=='wait'){ showToast(deadlinePassed(e) ? 'انتهى موعد الحجز' : 'الحجز مقفول', true); return; }
     if(!stopsOf(e).length){   /* حجز مباشر من غير شاشة بيانات */
       var qx; if(e.askInfo){ qx = {name:pname(pid), phone:khAccPhone(pid), guests:preList(id)}; }
       if(mode==='wait') return joinWait(id, qx); return book(id, mode||undefined, qx); }
@@ -49167,7 +49171,7 @@ async function joinWait(id, ex){
   await ju(KEY, function(o){ o = base(o); var e = o.events.find(function(y){ return y.id===id; }); if(!e){ res = 'nf'; return o; }
     e.res = e.res || {}; e.wait = e.wait || {};
     if(e.res[pid]){ res = 'dup'; return o; }
-    if(!(+e.cap>0 && seatsOf(e)+1+(ex.guests||[]).length > +e.cap)){ res = 'open'; return o; }
+    if(!isClosed(e) && !(+e.cap>0 && seatsOf(e)+1+(ex.guests||[]).length > +e.cap)){ res = 'open'; return o; }
     if(!e.wait[pid]) e.wait[pid] = Date.now(); e.wi = e.wi || {}; e.wi[pid] = {note:ex.note||'', stop:ex.stop||'', name:ex.name||'', phone:ex.phone||'', guests:(ex.guests||[])}; res = 'ok'; return o; });
   if(res==='ok') showToast('اتضفت لقايمة الانتظار ⏳ — هنبلّغك لو اتفتح مكان');
   else if(res==='open') showToast('في مكان فاضي — احجز دلوقتي', true);
