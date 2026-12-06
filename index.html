@@ -48371,10 +48371,10 @@ function actHtml2(e){
     var ics = isPast(e) ? '' : '<button type="button" class="bk2-sec" data-bk="ics" data-id="'+id+'">📅 ضيف الأمسية للتقويم</button>';
     var gl = gOf(r), gedit = '';
     if(e.askInfo && !isPast(e)){
-      var canAdd = !isClosed(e) && gl.length<9 && !(+e.cap>0 && seatsLeft(e)<=0);
-      gedit = '<div class="bk2-gst"><div class="bk2-gh">👥 اللي حاجزلهم معاك: <b>'+fmtNum(gl.length)+'</b> <small>(كل شخص بيتحسب مقعد)</small></div>'
-        + '<div class="bkq-chips">'+(gl.length ? gl.map(function(g, i){ return '<span class="bkq-g">'+esc(g)+'<button type="button" data-bk="gdel" data-id="'+id+'" data-i="'+i+'" aria-label="شيل">✕</button></span>'; }).join('') : '<small class="fx-hint">لسه مضفتش حد</small>')+'</div>'
-        + (canAdd ? '<div class="bkq-gadd"><input type="text" maxlength="60" placeholder="اسم شخص تاني تحجزله" autocomplete="off"><button type="button" class="bkq-gbtn" data-bk="gadd" data-id="'+id+'">➕ إضافة</button></div>' : '<small class="fx-hint">'+(isClosed(e) ? 'الحجز مقفول — مينفعش تضيف' : (gl.length>=9 ? 'وصلت للحد الأقصى (9)' : 'المقاعد خلصت — مينفعش تضيف')) +'</small>')
+      var rgk = rbGuestKeys(e, pid), canAdd = !isClosed(e) && (gl.length+rgk.length)<9 && (isRB(e) ? true : !(+e.cap>0 && seatsLeft(e)<=0));
+      gedit = '<div class="bk2-gst"><div class="bk2-gh">👥 اللي حاجزلهم معاك: <b>'+fmtNum(gl.length+rgk.length)+'</b> <small>(كل شخص بيتحسب مقعد'+(isRB(e)?' — لو الأساسي اكتمل بيتحط في الأتوبيس الاحتياطي':'')+')</small></div>'
+        + '<div class="bkq-chips">'+(gl.length ? gl.map(function(g, i){ return '<span class="bkq-g">'+esc(g)+'<button type="button" data-bk="gdel" data-id="'+id+'" data-i="'+i+'" aria-label="شيل">✕</button></span>'; }).join('') : (rgk.length ? '' : '<small class="fx-hint">لسه مضفتش حد</small>'))+rgk.map(function(k){ return '<span class="bkq-g">🚌 '+esc((e.wi[k]||{}).name||'')+' <small>(احتياطي)</small><button type="button" data-bk="gdel" data-id="'+id+'" data-w="'+esc(k)+'" aria-label="شيل">✕</button></span>'; }).join('')+'</div>'
+        + (canAdd ? '<div class="bkq-gadd"><input type="text" maxlength="60" placeholder="اسم شخص تاني تحجزله" autocomplete="off"><button type="button" class="bkq-gbtn" data-bk="gadd" data-id="'+id+'">➕ إضافة</button></div>' : '<small class="fx-hint">'+(isClosed(e) ? 'الحجز مقفول — مينفعش تضيف' : ((gl.length+rgk.length)>=9 ? 'وصلت للحد الأقصى (9)' : 'المقاعد خلصت — مينفعش تضيف')) +'</small>')
         + '</div>';
     }
     return steps + sum + gedit + '<div class="bk2-ctas">'+cta+ics+'</div>'
@@ -49209,6 +49209,8 @@ async function cancelBook(id){
   showToast('اتلغى الحجز'); await refresh();
 }
 var RB_CAP = 33;
+function rbGuestKeys(e, pid){ return Object.keys(e.wait||{}).filter(function(k){ var w = (e.wi||{})[k]; return w && w.owner===String(pid) && w.rbg; }); }
+function rbUsedSeats(e){ var u = 0; Object.keys(e.wait||{}).forEach(function(k){ u += 1 + ((e.wi||{})[k] ? gOf(e.wi[k]).length : 0); }); return u; }
 function isRB(e){ return !!e && e.id===KH_ID; }
 async function joinWait(id, ex){
   ex = ex || {};
@@ -49834,7 +49836,12 @@ document.addEventListener('input', function(ev){ var t = ev.target; if(t && t.id
 /* ===== المرافقين: الراكب يضيف/يشيل من صفحة الرحلة ===== */
 async function khGuestEdit(a, id, el){
   var pid = state.pid, res = 'x', pr = [], add = [], idx = +el.dataset.i;
-  var blk = el.closest ? el.closest('.bk2-gst') : null, inp = blk && blk.querySelector('input');
+  var blk = el.closest ? el.closest('.bk2-gst') : null, inp = blk && blk.querySelector('input'), wk = el.dataset.w || '';
+  if(a==='gdel' && wk){
+    if(!confirm('تشيل الشخص ده من الأتوبيس الاحتياطي؟')) return;
+    await ju(KEY, function(o){ o = base(o); var e = o.events.find(function(y){ return y.id===id; }); if(e && e.wait && e.wi && e.wi[wk] && e.wi[wk].owner===String(pid)){ delete e.wait[wk]; delete e.wi[wk]; } return o; });
+    showToast('اتشال من الأتوبيس الاحتياطي ✅'); await refresh(); return;
+  }
   if(a==='gadd'){
     add = String(inp ? inp.value : '').split(/[\n،,]+/).map(function(t){ return t.trim(); }).filter(Boolean);
     if(!add.length){ showToast('اكتب اسم الشخص', true); return; }
@@ -49851,7 +49858,16 @@ async function khGuestEdit(a, id, el){
       if(isClosed(e)){ res = 'closed'; return o; }
       var fresh = add.filter(function(g, i){ return add.indexOf(g)===i && !list.some(function(z){ return z.toLowerCase()===g.toLowerCase(); }); });
       if(!fresh.length){ res = 'dup'; return o; }
-      if(list.length + fresh.length > 9){ res = 'max'; return o; }
+      if(list.length + rbGuestKeys(e, pid).length + fresh.length > 9){ res = 'max'; return o; }
+      var leftNow = (+e.cap>0) ? Math.max(0, +e.cap - seatsOf(e)) : fresh.length;
+      if(isRB(e) && fresh.length > leftNow){
+        var toMain = fresh.slice(0, leftNow), toRes = fresh.slice(leftNow);
+        if(rbUsedSeats(e) + toRes.length > RB_CAP){ res = 'rbfull'; return o; }
+        r.guests = list.concat(toMain);
+        e.wait = e.wait || {}; e.wi = e.wi || {};
+        toRes.forEach(function(g, i){ var k = pid+'~g'+Date.now().toString(36)+i; e.wait[k] = Date.now()+i; e.wi[k] = {name:g, phone:r.phone||'', guests:[], ext:1, owner:String(pid), rbg:1, note:'مرافق '+(r.name||'')}; });
+        res = 'rb'; return o;
+      }
       if(+e.cap>0 && seatsOf(e) + fresh.length > +e.cap){ res = 'few'; return o; }
       r.guests = list.concat(fresh); res = 'added';
     } else {
@@ -49861,8 +49877,8 @@ async function khGuestEdit(a, id, el){
     }
     return o;
   });
-  var msg = {added:'اتضاف للحجز ✅', removed:'اتشال من الحجز ✅', nf:'حصلت مشكلة', past:'الفعالية خلصت', closed:'الحجز مقفول', dup:'الاسم ده مضاف قبل كده', max:'أقصى عدد 9 أشخاص معاك', few:'المقاعد المتاحة أقل من العدد ده'}[res] || 'حصلت مشكلة';
-  showToast(msg, !(res==='added' || res==='removed'));
+  var msg = {added:'اتضاف للحجز ✅', removed:'اتشال من الحجز ✅', nf:'حصلت مشكلة', past:'الفعالية خلصت', closed:'الحجز مقفول', dup:'الاسم ده مضاف قبل كده', max:'أقصى عدد 9 أشخاص معاك', few:'المقاعد المتاحة أقل من العدد ده', rb:'الأتوبيس الأساسي اكتمل، وتم وضع اسمه في الأتوبيس الاحتياطي 🚌', rbfull:'الأتوبيس الاحتياطي كمان اكتمل'}[res] || 'حصلت مشكلة';
+  showToast(msg, !(res==='added' || res==='removed' || res==='rb'));
   if(res==='removed' && pr.length){ var ev0 = evt(id); if(ev0) notifyPromoted(pr, ev0); }
   await refresh();
 }
