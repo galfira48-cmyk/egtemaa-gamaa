@@ -48306,8 +48306,8 @@ function actHtml(e){
   }
   if(e.status==='closed') return '<div class="bk-note">🔒 الحجز مقفول</div>';
   if(seatsLeft(e)===0){
-    if(wi>-1) return '<div class="bk-warn">⏳ أنت في قايمة الانتظار — رقمك '+(wi+1)+' من '+wl.length+'</div><div class="bk-btns"><button type="button" class="bk-btn ghost" data-bk="leavewait" data-id="'+id+'">خروج من القايمة</button></div>';
-    return '<div class="bk-note">😔 اكتمل العدد'+(wl.length?' — '+wl.length+' في الانتظار':'')+'</div><div class="bk-btns"><button type="button" class="bk-btn" data-bk="joinwait" data-id="'+id+'">⏳ ضيفني في قايمة الانتظار</button></div>';
+    if(wi>-1) return '<div class="bk-warn">'+(isRB(e)?'🚌 الأتوبيس الأساسي اكتمل، وتم وضع اسمك في الأتوبيس الاحتياطي — رقمك '+(wi+1)+' من '+RB_CAP:'⏳ أنت في قايمة الانتظار — رقمك '+(wi+1)+' من '+wl.length)+'</div><div class="bk-btns"><button type="button" class="bk-btn ghost" data-bk="leavewait" data-id="'+id+'">خروج من القايمة</button></div>';
+    return '<div class="bk-note">'+(isRB(e)?'😔 الأتوبيس الأساسي اكتمل':'😔 اكتمل العدد'+(wl.length?' — '+wl.length+' في الانتظار':''))+'</div><div class="bk-btns"><button type="button" class="bk-btn" data-bk="joinwait" data-id="'+id+'">'+(isRB(e)?'🚌 احجز في الأتوبيس الاحتياطي':'⏳ ضيفني في قايمة الانتظار')+'</button></div>';
   }
   if(d) return '<div class="bk-btns"><button type="button" class="bk-btn pay" data-bk="book" data-mode="visa" data-id="'+id+'">💳 احجز وادفع العربون ('+d+' نقطة)</button><button type="button" class="bk-btn ghost" data-bk="book" data-mode="cash" data-id="'+id+'">💵 احجز وادفع كاش</button></div>';
   return '<div class="bk-btns"><button type="button" class="bk-btn" data-bk="book" data-id="'+id+'">🎟️ احجز مكانك</button></div>';
@@ -48382,12 +48382,12 @@ function actHtml2(e){
   }
   if(isClosed(e)){
     var clTxt = (e.status!=='closed'&&deadlinePassed(e)?'⏰ انتهى موعد الحجز':'🔒 الحجز مقفول');
-    if(wi>-1) return '<div class="bk2-state wn">⏳ أنت في قايمة الانتظار — رقمك '+fmtNum(wi+1)+' من '+fmtNum(wl.length)+'</div><div class="bk2-tools"><button type="button" class="bk2-tool" data-bk="leavewait" data-id="'+id+'">خروج من القايمة</button>'+share+'</div>';
+    if(wi>-1) return '<div class="bk2-state wn">'+(isRB(e)?'🚌 الأتوبيس الأساسي اكتمل، وتم وضع اسمك في الأتوبيس الاحتياطي — رقمك '+fmtNum(wi+1)+' من '+fmtNum(RB_CAP):'⏳ أنت في قايمة الانتظار — رقمك '+fmtNum(wi+1)+' من '+fmtNum(wl.length))+'</div><div class="bk2-tools"><button type="button" class="bk2-tool" data-bk="leavewait" data-id="'+id+'">خروج من القايمة</button>'+share+'</div>';
     return '<div class="bk2-state off">'+clTxt+'</div>'+(!isPast(e) ? '<div class="bk2-ctas"><button type="button" class="bk2-cta" data-bk="joinwait" data-id="'+id+'"><span>⏳ ضيفني في قايمة الانتظار</span><small>هنبلغك لو اتفتح مكان</small></button></div>' : '')+(share?'<div class="bk2-tools">'+share+'</div>':'');
   }
   if(seatsLeft(e)===0){
-    if(wi>-1) return '<div class="bk2-state wn">⏳ أنت في قايمة الانتظار — رقمك '+fmtNum(wi+1)+' من '+fmtNum(wl.length)+'</div><div class="bk2-tools"><button type="button" class="bk2-tool" data-bk="leavewait" data-id="'+id+'">خروج من القايمة</button>'+share+'</div>';
-    return '<div class="bk2-state off">😔 اكتمل العدد'+(wl.length?' — '+fmtNum(wl.length)+' في الانتظار':'')+'</div><div class="bk2-ctas"><button type="button" class="bk2-cta" data-bk="joinwait" data-id="'+id+'"><span>⏳ ضيفني في قايمة الانتظار</span><small>هنبلغك لو فضي مكان</small></button></div>'+(share?'<div class="bk2-tools">'+share+'</div>':'');
+    if(wi>-1) return '<div class="bk2-state wn">'+(isRB(e)?'🚌 الأتوبيس الأساسي اكتمل، وتم وضع اسمك في الأتوبيس الاحتياطي — رقمك '+fmtNum(wi+1)+' من '+fmtNum(RB_CAP):'⏳ أنت في قايمة الانتظار — رقمك '+fmtNum(wi+1)+' من '+fmtNum(wl.length))+'</div><div class="bk2-tools"><button type="button" class="bk2-tool" data-bk="leavewait" data-id="'+id+'">خروج من القايمة</button>'+share+'</div>';
+    return '<div class="bk2-state off">'+(isRB(e)?'😔 الأتوبيس الأساسي اكتمل':'😔 اكتمل العدد'+(wl.length?' — '+fmtNum(wl.length)+' في الانتظار':''))+'</div><div class="bk2-ctas"><button type="button" class="bk2-cta" data-bk="joinwait" data-id="'+id+'"><span>'+(isRB(e)?'🚌 احجز في الأتوبيس الاحتياطي':'⏳ ضيفني في قايمة الانتظار')+'</span><small>'+(isRB(e)?'هنحط اسمك في أتوبيس مستقل':'هنبلغك لو فضي مكان')+'</small></button></div>'+(share?'<div class="bk2-tools">'+share+'</div>':'');
   }
   var pb = preBox(e);
   if(d) return pb+'<div class="bk2-ctas"><button type="button" class="bk2-cta pay" data-bk="book" data-mode="visa" data-id="'+id+'"><span>💳 احجز وادفع العربون</span><small>'+fmtNum(d)+' نقطة لتأكيد مكانك</small></button><button type="button" class="bk2-sec" data-bk="book" data-mode="cash" data-id="'+id+'">💵 احجز وادفع كاش</button></div>'+(share?'<div class="bk2-tools">'+share+'</div>':'');
@@ -48487,7 +48487,7 @@ function openBookForm(id, mode, edit){
       if(mode==='wait') return joinWait(id, qx); return book(id, mode||undefined, qx); }
   }
   var st = stopsOf(e), k = cat(e.cat), im = imgs(e.id), cur = r ? (r.stop||'') : '';
-  var ttl = edit ? 'تعديل حجزك' : (mode==='wait' ? 'قايمة الانتظار' : 'احجز مكانك');
+  var ttl = edit ? 'تعديل حجزك' : (mode==='wait' ? (isRB(e)?'الأتوبيس الاحتياطي':'قايمة الانتظار') : 'احجز مكانك');
   var bg = im.cover ? 'background-image:url('+im.cover+')' : 'background:'+((k&&k.color)||PALETTE[0]);
   var lf = seatsLeft(e), INFO = '';
   if(e.askInfo){
@@ -48661,6 +48661,26 @@ function openMsg(id){
     + '<label class="emp-lab" for="bkm-aud">اتبعت لـ</label><select id="bkm-aud" class="field"><option value="all">كل المحجوزين ('+ids.length+')</option><option value="att">اللي حضروا ('+att+')</option><option value="abs">اللي لسه ما حضروش ('+(ids.length-att)+')</option><option value="wait">قايمة الانتظار ('+Object.keys(e.wait||{}).length+')</option></select>'
     + '<label class="emp-lab" for="bkm-txt">الرسالة</label><textarea id="bkm-txt" class="field" rows="4" maxlength="300" placeholder="مثال: الأمسية بدأت، الباب هيتقفل الساعة ٧:٣٠"></textarea>'
     + '<div class="bk-btns" style="margin-top:12px"><button type="button" class="bk-btn" data-bk="msgsend" data-id="'+esc(id)+'">📣 إرسال</button></div></div>');
+}
+function nudgeTargets(en){ return PARTICIPANTS.filter(function(p){ var k = String(p.id); return !(en.res||{})[k] && !(en.wait||{})[k] && evShown(en, k); }); }
+function nudgeDefault(en){ var lfn = seatsLeft(en); return (isFinite(lfn) ? '🔥 باقي '+fmtNum(lfn)+' '+(lfn<=10?'أماكن':'مكان')+' بس في «'+en.title+'» — احجز مكانك قبل ما العدد يكتمل!' : '🎟️ الحجز مفتوح في «'+en.title+'» — احجز مكانك دلوقتي!') + (whenTxt(en)?' ('+whenTxt(en)+')':''); }
+function openNudge(id){
+  var en = evt(id); if(!en) return;
+  if(isPast(en) || isClosed(en)){ showToast('الحجز مقفول', true); return; }
+  if(seatsLeft(en)===0){ showToast('العدد اكتمل', true); return; }
+  var tg = nudgeTargets(en); if(!tg.length){ showToast('كل المشاركين حاجزين بالفعل', true); return; }
+  overlay('bk-fm', '<div class="bk-fcard"><button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-ft">⏳ تنبيه اللي لسه ما حجزوش</div><div class="bk-fs">«'+esc(en.title)+'» — هتوصل كإشعار لـ '+tg.length+' مشارك</div>'
+    + '<label class="emp-lab" for="bkn-txt">اكتب رسالتك</label><textarea id="bkn-txt" class="field" rows="6" maxlength="400" placeholder="اكتب الرسالة اللي عايزها هنا...">'+esc(nudgeDefault(en))+'</textarea>'
+    + '<div class="bk-btns" style="margin-top:12px"><button type="button" class="bk-btn" data-bk="nudgesend" data-id="'+esc(id)+'">⏳ إرسال لـ '+tg.length+' مشارك</button></div></div>');
+}
+function sendNudge(id){
+  var en = evt(id); if(!en) return;
+  var txt = gv('bkn-txt'); if(!txt){ showToast('اكتب الرسالة الأول', true); return; }
+  if(isPast(en) || isClosed(en)){ showToast('الحجز مقفول', true); return; }
+  var tg = nudgeTargets(en); if(!tg.length){ showToast('كل المشاركين حاجزين بالفعل', true); return; }
+  tg.forEach(function(p){ try{ pushNotification(p.id, txt, '⏳'); }catch(_){} });
+  var ov = document.querySelector('.bk-ov.bk-fm'); if(ov) ov.remove();
+  showToast('اتبعتت الرسالة لـ '+tg.length+' مشارك 🔔');
 }
 function sendMsg(id){
   var e = evt(id); if(!e) return;
@@ -48854,7 +48874,7 @@ function bkWaitHtml(e){
     + '<input id="bk-wp-'+xi+'" class="field" type="tel" dir="ltr" maxlength="20" placeholder="رقم التليفون (اختياري)" style="flex:1 1 100%">'
     + (e.id===KH_ID ? '<input id="bk-wg-'+xi+'" class="field" maxlength="200" placeholder="أسماء المرافقين (اختياري) — افصل بفاصلة" style="flex:1 1 100%">' : '')
     + '<button type="button" class="bk-btn sm" data-bk="addwx" data-id="'+xi+'" style="flex:1 1 100%">➕ إضافة لقايمة الانتظار</button></div>';
-  return '<div id="bk-wl-'+xi+'" class="bk-ft" style="margin-top:14px;font-size:14px">⏳ قايمة الانتظار ('+wl.length+')</div>'+(rows || '<div class="fx-hint">مفيش حد في الانتظار.</div>')+form;
+  return '<div id="bk-wl-'+xi+'" class="bk-ft" style="margin-top:14px;font-size:14px">'+(isRB(e)?'🚌 الأتوبيس الاحتياطي ('+wl.length+' من '+RB_CAP+')':'⏳ قايمة الانتظار ('+wl.length+')')+'</div>'+(rows || '<div class="fx-hint">'+(isRB(e)?'مفيش حد في الأتوبيس الاحتياطي.':'مفيش حد في الانتظار.')+'</div>')+form;
 }
 function bkCopyTxt(e){
   var n = 0, out = [e.title||'', 'عدد الحاجزين: '+Object.keys(e.res||{}).length];
@@ -48949,7 +48969,7 @@ function evAdmin(e){
     + (function(){
         var id = esc(e.id), B_ = function(act, label, cls){ return '<button type="button" class="bk-btn sm'+(cls?' '+cls:'')+'" data-bk="'+act+'" data-id="'+id+'">'+label+'</button>'; };
         var canNudge = !(isPast(e)||isClosed(e)||seatsLeft(e)===0);
-        var main = B_('manifest','🚌 قايمة الركاب','bk-pri') + B_('scan','📷 مسح التذاكر','bk-pri') + (!isPast(e) && +e.cap>0 ? B_('bus2','➕ افتح أتوبيس احتياطي (+33)'+((+e.buses||1)>1 ? ' — '+(+e.buses)+' أتوبيسات' : ''),'bk-wide') : '') + (e.id===KH_ID && ids.length ? B_('rosterimg','🖼️ تحميل كشف الأسماء كصورة','bk-pri bk-wide') : '');
+        var main = B_('manifest','🚌 قايمة الركاب','bk-pri') + B_('scan','📷 مسح التذاكر','bk-pri') + '' + (e.id===KH_ID && ids.length ? B_('rosterimg','🖼️ تحميل كشف الأسماء كصورة','bk-pri bk-wide') : '');
         var comm = B_('remind','🔔 ذكّر المحجوزين') + (canNudge ? B_('nudge','⏳ نبّه اللي لسه') : '') + B_('msg','📣 رسالة للحاجزين') + B_('estats','📊 إحصائيات');
         var sets = B_('toggle', open?'🔒 اقفل الحجز':'🔓 افتح الحجز') + B_('cap','✏️ السعة') + B_('edest','🏛️ مكان الرحلة'+(e.destMaps?' ✅':'')) + B_('bkset','⚙️ إعدادات الحجز')
           + (e.id===KH_ID ? B_('khhide', e.hidden?'👁️ إظهار للمشاركين':'🙈 إخفاء عن المشاركين') + B_('adaud','📢 مين يشوف ('+((e.adTo&&e.adTo.length)?e.adTo.length+' بس':'الكل')+')') : '')
@@ -49189,6 +49209,8 @@ async function cancelBook(id){
   notifyPromoted(promoted, e);
   showToast('اتلغى الحجز'); await refresh();
 }
+var RB_CAP = 33;
+function isRB(e){ return !!e && e.id===KH_ID; }
 async function joinWait(id, ex){
   ex = ex || {};
   if(evt(id) && !evShown(evt(id), state.pid)){ showToast('الحجز ده مش متاح لحسابك', true); return; }
@@ -49198,8 +49220,10 @@ async function joinWait(id, ex){
     e.res = e.res || {}; e.wait = e.wait || {};
     if(e.res[pid]){ res = 'dup'; return o; }
     if(!isClosed(e) && !(+e.cap>0 && seatsOf(e)+1+(ex.guests||[]).length > +e.cap)){ res = 'open'; return o; }
+    if(isRB(e)){ var rbUsed = 0; Object.keys(e.wait).forEach(function(k){ if(k===pid) return; rbUsed += 1 + ((e.wi||{})[k] ? gOf(e.wi[k]).length : 0); }); if(rbUsed + 1 + (ex.guests||[]).length > RB_CAP){ res = 'rbfull'; return o; } }
     if(!e.wait[pid]) e.wait[pid] = Date.now(); e.wi = e.wi || {}; e.wi[pid] = {note:ex.note||'', stop:ex.stop||'', name:ex.name||'', phone:ex.phone||'', guests:(ex.guests||[])}; res = 'ok'; return o; });
-  if(res==='ok') showToast('اتضفت لقايمة الانتظار ⏳ — هنبلّغك لو اتفتح مكان');
+  if(res==='ok'){ var jeRB = evt(id); if(isRB(jeRB)){ var rbm = 'الأتوبيس الأساسي اكتمل، وتم وضع اسمك في الأتوبيس الاحتياطي 🚌'; showToast(rbm); try{ pushNotification(pid, '🚌 '+rbm+' — «'+jeRB.title+'»', '🚌'); }catch(_){} } else showToast('اتضفت لقايمة الانتظار ⏳ — هنبلّغك لو اتفتح مكان'); }
+  else if(res==='rbfull') showToast('الأتوبيس الاحتياطي كمان اكتمل', true);
   else if(res==='open') showToast('في مكان فاضي — احجز دلوقتي', true);
   await refresh();
 }
@@ -49645,15 +49669,8 @@ document.addEventListener('click', function(ev){
   else if(a==='gticket'){ var egT = evt(id), rgT = egT && R(egT, pid); if(!egT||!rgT){ showToast('مفيش حجز للمشارك ده', true); return; } khTicket(egT, pid, rgT, +el.dataset.gi); }
   else if(a==='att') mut(id, function(x){ x.att = x.att||{}; if(x.att[pid]) delete x.att[pid]; else x.att[pid] = Date.now(); }).then(refresh);
   else if(a==='scan') openScanner(id);
-  else if(a==='nudge'){ var en = evt(id); if(!en) return;
-    if(isPast(en) || isClosed(en)){ showToast('الحجز مقفول', true); return; }
-    var lfn = seatsLeft(en); if(lfn===0){ showToast('العدد اكتمل', true); return; }
-    var tg = PARTICIPANTS.filter(function(p){ var k = String(p.id); return !(en.res||{})[k] && !(en.wait||{})[k] && evShown(en, k); });
-    if(!tg.length){ showToast('كل المشاركين حاجزين بالفعل', true); return; }
-    if(!confirm('تبعت تنبيه لـ '+tg.length+' مشارك لسه ما حجزوش في «'+en.title+'»؟')) return;
-    var nmsg = (isFinite(lfn) ? '🔥 باقي '+fmtNum(lfn)+' '+(lfn<=10?'أماكن':'مكان')+' بس في «'+en.title+'» — احجز مكانك قبل ما العدد يكتمل!' : '🎟️ الحجز مفتوح في «'+en.title+'» — احجز مكانك دلوقتي!') + (whenTxt(en)?' ('+whenTxt(en)+')':'');
-    tg.forEach(function(p){ try{ pushNotification(p.id, nmsg, '⏳'); }catch(_){} });
-    showToast('اتبعت التنبيه لـ '+tg.length+' مشارك 🔔'); }
+  else if(a==='nudge') openNudge(id);
+  else if(a==='nudgesend') sendNudge(id);
   else if(a==='remind'){ var e4 = evt(id); if(!e4) return; var ks = Object.keys(e4.res||{}); if(!ks.length){ showToast('مفيش محجوزين', true); return; }
     ks.forEach(function(p){ var rr = R(e4, p); pushNotification(p, '⏰ تذكير: «'+e4.title+'» '+(whenTxt(e4)||longDate(e4))+(e4.time?' الساعة '+timeTxt(e4):'')+(e4.place?' — 📍 '+e4.place:'')+(dep(e4)&&!rr.paid?' — متنساش العربون ('+dep(e4)+' نقطة)':''), '⏰'); });
     showToast('اتبعت التذكير لـ '+ks.length+' مشارك 🔔'); }
@@ -49886,8 +49903,8 @@ function khHomeCard(pid){
     var seats, btn;
     if(r && r.pend){ seats = '⏳ حجزك مستني النت'; btn = '<span class="kh-hc-btn wt" data-bk="khhome">⏳ شوف حجزك</span>'; }
     else if(r){ var n = 1 + gOf(r).length; seats = '✅ حجزك متأكد — '+n+(n>2?' مقاعد':' '+(n===2?'مقعدين':'مقعد')); btn = '<span class="kh-hc-btn ok" data-bk="khhome">🎟️ شوف حجزك</span>'; }
-    else if(waiting){ seats = '⏳ إنت في قايمة الانتظار'; btn = '<span class="kh-hc-btn wt" data-bk="khhome">⏳ تفاصيل الانتظار</span>'; }
-    else if(full){ seats = '🪑 المقاعد خلصت'; btn = '<span class="kh-hc-btn wt" data-bk="khhome">⏳ ادخل قايمة الانتظار</span>'; }
+    else if(waiting){ seats = '🚌 إنت في الأتوبيس الاحتياطي'; btn = '<span class="kh-hc-btn wt" data-bk="khhome">🚌 تفاصيل الأتوبيس</span>'; }
+    else if(full){ seats = '🪑 الأتوبيس الأساسي اكتمل'; btn = '<span class="kh-hc-btn wt" data-bk="khhome">🚌 احجز في الاحتياطي</span>'; }
     else { seats = isFinite(left) ? (left<=5 ? '🔥 آخر '+fmtNum(left)+' '+(left===1?'مقعد':(left===2?'مقعدين':'مقاعد'))+' — الحقوا' : '🪑 باقي '+fmtNum(left)+' من '+fmtNum(e.cap)+' مقعد') : '🪑 الحجز متاح'; btn = '<span class="kh-hc-btn" data-bk="khhome">🎟️ احجز الآن</span>'; }
     var hot = !r && !waiting && !full && isFinite(left) && left<=5;
     return '<section class="kh-home" aria-label="إعلان هام">'
