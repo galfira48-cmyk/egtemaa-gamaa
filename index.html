@@ -532,7 +532,7 @@ body:has(.snp) .room-chat-launcher:not(.open),body:has(.snp) .att-fab{display:no
   .bk-r:active{ transform:scale(.99); background:rgba(255,255,255,.08); }
   .bk-r-n{ flex:none; width:20px; text-align:center; font-size:12px; font-weight:800; opacity:.45; }
   .bk-r .fx-av, .bk-r .me-av{ width:40px !important; height:40px !important; min-width:40px; font-size:14px !important; flex:none; margin:0 !important; }
-  .bk-r-m{ flex:1; min-width:0; } .bk-r-m b{ display:block; font-size:14.5px; font-weight:800; line-height:1.3; } .bk-r-m small{ display:block; font-size:11.5px; opacity:.7; margin-top:2px; } .bk-r-m .mut{ opacity:.6; } .bk-r-m .bk-r-gn{ opacity:.9; font-weight:700; white-space:normal; }
+  .bk-r-m{ flex:1; min-width:0; } .bk-r-m b{ display:block; font-size:14.5px; font-weight:800; line-height:1.3; } .bk-r-m small{ display:block; font-size:11.5px; opacity:.7; margin-top:2px; } .bk-r-m .mut{ opacity:.6; } .bk-r-m small{ overflow-wrap:anywhere; } .bk-r-gav{ display:flex; align-items:center; justify-content:center; font-weight:800; border-radius:50%; background:#3b4a8c; border:2px solid rgba(233,181,74,.55); color:#fff; }
   .bk-r-p{ flex:none; font-size:11px; font-weight:800; padding:3px 9px; border-radius:20px; background:rgba(128,128,160,.25); white-space:nowrap; }
   .bk-r-p.ok{ color:#0e6b3f; background:#C8F7DB; } .bk-r-p.wn{ color:#8a3a00; background:#FFE3B8; } .bk-r-p.pd{ color:#16407a; background:#CFE3FF; }
   .bk-r-c{ flex:none; opacity:.35; font-size:20px; line-height:1; }
@@ -48798,26 +48798,36 @@ async function khRosterImage(e){
     showToast('نزّل الكشف ('+rows.length+' اسم'+(pages>1?' في '+pages+' صفحات':'')+') ✅');
   }catch(err){ console.error('roster img', err); showToast('معرفتش أطلّع الكشف — جرّب تاني', true); }
 }
+function bkInit(n){ var w = String(n||'').trim().split(/\s+/); return esc((w[0]||'').charAt(0)+(w[1]||'').charAt(0)); }
 function bkRosterHtml(e){
   var d = dep(e), ids = Object.keys(e.res||{}).sort(function(x,y){ return (+(R(e,x)||{}).ts||0) - (+(R(e,y)||{}).ts||0); });
-  var nCame = 0, nWait = 0, nGuests = 0;
-  var rows = ids.map(function(pid, i){
-    var r = R(e, pid)||{}, came = (e.att||{})[pid], full = String(r.name||pname(pid)||'').trim(), gl = gOf(r), gn = gl.length, ph = String(r.phone||khAccPhone(pid)||'');
-    var st = came ? 'came' : (d && !r.paid ? 'wait' : 'ok'); if(came) nCame++; if(st==='wait') nWait++; nGuests += gn;
-    var pill = came ? '<span class="bk-r-p ok">✅ حضر</span>' : (d ? (r.paid ? '<span class="bk-r-p pd">💳 دفع</span>' : '<span class="bk-r-p wn">⏳ عربون</span>') : '<span class="bk-r-p">🎟️ محجوز</span>');
+  var nCame = 0, nWait = 0, nGuests = 0, ix = 0;
+  var rows = ids.map(function(pid){
+    var r = R(e, pid)||{}, came = (e.att||{})[pid], full = String(r.name||pname(pid)||'').trim(), gl = gOf(r), ph = String(r.phone||khAccPhone(pid)||'');
+    var st = came ? 'came' : (d && !r.paid ? 'wait' : 'ok'); if(came) nCame++; if(st==='wait') nWait++;
+    var pillOf = function(c){ return c ? '<span class="bk-r-p ok">✅ حضر</span>' : (d ? (r.paid ? '<span class="bk-r-p pd">💳 دفع</span>' : '<span class="bk-r-p wn">⏳ عربون</span>') : '<span class="bk-r-p">🎟️ محجوز</span>'); };
     var q = (full+' '+ph+' '+pid+' '+gl.join(' ')).toLowerCase();
-    return '<div role="button" tabindex="0" class="bk-r '+st+'" data-st="'+st+'" data-q="'+esc(q)+'" data-bk="rowinfo" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'">'
-      + '<span class="bk-r-n">'+(i+1)+'</span>'+av(person(pid))
-      + '<div class="bk-r-m"><b>'+esc(full)+'</b><small>'+(ph ? '<span dir="ltr">'+esc(ph)+'</span>' : '<span class="mut">بدون رقم</span>')+(gn ? ' · +'+gn+' مرافق' : '')+(r.stop ? ' · 🚌 '+esc(r.stop) : '')+'</small>'+(gn ? '<small class="bk-r-gn">👥 المرافقين: '+gl.map(function(g){ return ((e.att||{})[mfKey(pid,g)] ? '✅ ' : '')+esc(g); }).join('، ')+'</small>' : '')+'</div>'
-      + pill+'<span class="bk-r-c">‹</span></div>';
+    var html = '<div role="button" tabindex="0" class="bk-r '+st+'" data-st="'+st+'" data-q="'+esc(q)+'" data-bk="rowinfo" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'">'
+      + '<span class="bk-r-n">'+(++ix)+'</span>'+av(person(pid))
+      + '<div class="bk-r-m"><b>'+esc(full)+'</b><small>'+(ph ? '<span dir="ltr">'+esc(ph)+'</span>' : '<span class="mut">بدون رقم</span>')+'</small>'+(r.stop ? '<small>🚌 '+esc(r.stop)+'</small>' : '')+'</div>'
+      + pillOf(came)+'<span class="bk-r-c">‹</span></div>';
+    gl.forEach(function(g, gi){
+      var gc = (e.att||{})[mfKey(pid,g)], gs = gc ? 'came' : (d && !r.paid ? 'wait' : 'ok'); nGuests++; if(gc) nCame++; if(gs==='wait') nWait++;
+      html += '<div role="button" tabindex="0" class="bk-r '+gs+'" data-st="'+gs+'" data-q="'+esc((g+' '+full+' '+ph).toLowerCase())+'" data-bk="grow" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'" data-gi="'+gi+'">'
+        + '<span class="bk-r-n">'+(++ix)+'</span><div class="fx-av bk-r-gav">'+bkInit(g)+'</div>'
+        + '<div class="bk-r-m"><b>'+esc(g)+'</b><small>👥 مرافق لـ '+esc(full)+'</small></div>'
+        + pillOf(gc)+'<span class="bk-r-c">‹</span></div>';
+    });
+    return html;
   }).join('');
-  var seats = seatsOf(e), cap = +e.cap>0 ? +e.cap : 0, n = ids.length || 1;
+  var total = ids.length + nGuests;
+  var seats = seatsOf(e), cap = +e.cap>0 ? +e.cap : 0, n = total || 1;
   var chip = function(f, lab, c, on){ return '<div role="button" tabindex="0" class="bk-r-chip'+(on?' on':'')+'" data-bk="rfilt" data-f="'+f+'">'+lab+' <em>'+c+'</em></div>'; };
   return '<div class="bk-rost">'
     + '<div class="bk-r-sum"><div><b>'+fmtNum(ids.length)+'</b><small>حاجز</small></div><div><b>'+fmtNum(seats)+'</b><small>مقعد'+(cap?' من '+fmtNum(cap):'')+'</small></div><div class="g"><b>'+fmtNum(nCame)+'</b><small>حضروا</small></div>'+(d ? '<div class="w"><b>'+fmtNum(nWait)+'</b><small>عربون لسه</small></div>' : '<div><b>'+fmtNum(nGuests)+'</b><small>مرافق</small></div>')+'</div>'
     + '<div class="bk-r-bar"><i class="a" style="width:'+Math.round(nCame/n*100)+'%"></i><i class="b" style="width:'+Math.round(nWait/n*100)+'%"></i></div>'
     + '<input type="search" class="bk-rq" placeholder="🔍 دوّر باسم أو رقم تليفون…" autocomplete="off">'
-    + '<div class="bk-r-chips">'+chip('all','الكل',ids.length,true)+chip('came','✅ حضروا',nCame)+chip('rest','لسه ما حضروش',ids.length-nCame)+(d ? chip('wait','⏳ عربون',nWait) : '')+'</div>'
+    + '<div class="bk-r-chips">'+chip('all','الكل',total,true)+chip('came','✅ حضروا',nCame)+chip('rest','لسه ما حضروش',total-nCame)+(d ? chip('wait','⏳ عربون',nWait) : '')+'</div>'
     + '<div class="bk-r-list">'+rows+'</div><div class="bk-r-none" style="display:none">مفيش نتيجة للبحث ده</div></div>';
 }
 function bkRF(box){
@@ -49269,6 +49279,16 @@ window.GLV_BKX = {
   tiles: function(e){ this.sync(e); var t = Object.keys(e.res||{}).length ? bkRosterHtml(e) : ''; return t ? '<div class="bk-acard">'+t+(e.id===KH_ID ? '<div class="bk-ag" style="grid-template-columns:1fr"><button type="button" class="bk-btn sm bk-pri" data-bk="rosterimg" data-id="'+esc(e.id)+'">🖼️ تحميل كشف الأسماء كصورة</button></div>' : '')+'</div>' : ''; },
   add: function(e){ this.sync(e); var h = bkAddHtml(e); return h ? '<div class="bk-acard">'+h+'</div>' : ''; }
 };
+function bkGuestSheet(e, pid, gi){
+  var r = R(e, pid)||{}, g = gOf(r)[gi]; if(!g) return;
+  var key = mfKey(pid, g), came = (e.att||{})[key], d = dep(e), owner = r.name||pname(pid), idA = esc(e.id), idP = esc(pid);
+  var act = function(a, ic, lab){ return '<div role="button" tabindex="0" class="bk-rs-b" data-bk="'+a+'" data-from="g" data-id="'+idA+'" data-pid="'+idP+'" data-gi="'+gi+'"><span>'+ic+'</span>'+lab+'</div>'; };
+  overlay('bk-rs', '<button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-rs-card">'
+    + '<div class="bk-rs-top"><div class="fx-av bk-r-gav" style="width:48px;height:48px">'+bkInit(g)+'</div><div><b>'+esc(g)+'</b><small>👥 مرافق لـ '+esc(owner)+'</small></div></div>'
+    + '<div class="bk-rs-bs"><em class="bk-b">🎟️ '+tcode(e.id,key)+'</em>'+(came ? '<em class="bk-b ok">✅ حضر</em>' : '')+(d && !r.paid ? '<em class="bk-b wn">⏳ عربون '+fmtNum(d)+'</em>' : '')+(r.stop ? '<em class="bk-b">🚌 '+esc(r.stop)+'</em>' : '')+'</div>'
+    + '<div class="bk-rs-acts">'+act('gatt', came?'↩︎':'✅', came?'إلغاء الحضور':'تسجيل حضور')+(e.id===KH_ID ? act('gticket','🎫','التذكرة') : '')+'</div></div>')
+    .addEventListener('click', function(ev){ var b = ev.target.closest && ev.target.closest('[data-bk]'); if(ev.target.classList && ev.target.classList.contains('bk-ov')) ev.target.remove(); });
+}
 function bkRowSheet(e, pid, r){
   var d = dep(e), came = (e.att||{})[pid], ph = String(r.phone||khAccPhone(pid)||'').replace(/\D/g,''), g = gOf(r);
   var wph = ph; if(wph.charAt(0)==='0' && wph.length===11) wph = '2'+wph;
@@ -49402,6 +49422,7 @@ document.addEventListener('click', function(ev){
   else if(a==='ticket') openTicket(id);
   else if(a==='rosterimg'){ var er3 = evt(id); if(er3) khRosterImage(er3); else showToast('الفعالية مش متحمّلة، حدّث وجرّب', true); }
   else if(a==='rfilt'){ var bx = el.closest('.bk-rost'); if(bx){ [].forEach.call(bx.querySelectorAll('.bk-r-chip'), function(c){ c.classList.toggle('on', c===el); }); bkRF(bx); } }
+  else if(a==='grow'){ var eg0 = evt(id), rg0 = eg0 && R(eg0, pid); if(!eg0||!rg0) return; bkGuestSheet(eg0, pid, +el.dataset.gi); }
   else if(a==='rowinfo'){ var er = evt(id), rr0 = er && R(er, pid); if(!er||!rr0) return; bkRowSheet(er, pid, rr0); }
   else if(a==='aticket'){ var ea = evt(id), ra = ea && R(ea, pid); if(!ea||!ra){ showToast('مفيش حجز للمشارك ده', true); return; } khTicket(ea, pid, ra); }
   else if(a==='book'){ var pbi = document.querySelector('.bk2-gst[data-pre="'+id+'"] input'); if(pbi && !preAddFrom(id, pbi, true)) return; openBookForm(id, el.dataset.mode); }
@@ -49456,7 +49477,7 @@ document.addEventListener('click', function(ev){
   else if(a==='addp'){ var s = document.getElementById('bk-sel-'+id); var v2 = s && s.value; if(!v2){ showToast('اختار مشارك الأول', true); return; } var gi = document.getElementById('bk-gst-'+id), gl = gi ? String(gi.value).split(/[\n،,]+/).map(function(z){ return z.trim(); }).filter(Boolean).slice(0,9) : [], full = false; mut(id, function(e){ e.res = e.res||{}; if(+e.cap>0 && seatsOf(e)+1+gl.length>+e.cap){ full = true; return; } var rec = {ts:Date.now(), paid:0, via:'admin'}; if(gl.length) rec.guests = gl; e.res[v2] = rec; if(e.wait) delete e.wait[v2]; }).then(refresh).then(function(){ var ek = evt(id), rk = ek && R(ek, v2); if(full){ showToast('الأماكن مش كفاية للعدد ده', true); return; } if(ek && ek.id===KH_ID && rk){ showToast('اتحجز ✅ — دي تذكرته'); khTicket(ek, v2, rk); } }); }
   else if(a==='markpaid'){ var e3 = evt(id); mut(id, function(x){ var rr = R(x, pid); if(rr){ rr.paid = Date.now(); rr.via = rr.via||'cash'; x.res[pid] = rr; } }).then(function(){ try{ pushNotification(pid, '✅ اتأكد استلام عربونك في «'+(e3?e3.title:'')+'»', '💵'); }catch(_){} showToast('اتأكد العربون ✅'); return refresh(); }); }
   else if(a==='gatt'){ var egA = evt(id), rgA = egA && R(egA, pid), gnA = rgA ? gOf(rgA)[+el.dataset.gi] : null; if(!gnA) return; var gkA = mfKey(pid, gnA);
-    mut(id, function(x){ x.att = x.att||{}; if(x.att[gkA]) delete x.att[gkA]; else x.att[gkA] = Date.now(); }).then(function(){ var ovA = el.closest('.bk-ov'); var e2 = evt(id), r2 = e2 && R(e2, pid); if(ovA) ovA.remove(); if(e2 && r2) bkRowSheet(e2, pid, r2); return refresh(); }); }
+    mut(id, function(x){ x.att = x.att||{}; if(x.att[gkA]) delete x.att[gkA]; else x.att[gkA] = Date.now(); }).then(function(){ var ovA = el.closest('.bk-ov'); var e2 = evt(id), r2 = e2 && R(e2, pid); if(ovA) ovA.remove(); if(e2 && r2){ if(el.dataset.from==='g') bkGuestSheet(e2, pid, +el.dataset.gi); else bkRowSheet(e2, pid, r2); } return refresh(); }); }
   else if(a==='gticket'){ var egT = evt(id), rgT = egT && R(egT, pid); if(!egT||!rgT){ showToast('مفيش حجز للمشارك ده', true); return; } khTicket(egT, pid, rgT, +el.dataset.gi); }
   else if(a==='att') mut(id, function(x){ x.att = x.att||{}; if(x.att[pid]) delete x.att[pid]; else x.att[pid] = Date.now(); }).then(refresh);
   else if(a==='scan') openScanner(id);
