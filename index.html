@@ -48798,6 +48798,26 @@ async function khRosterImage(e){
     showToast('نزّل الكشف ('+rows.length+' اسم'+(pages>1?' في '+pages+' صفحات':'')+') ✅');
   }catch(err){ console.error('roster img', err); showToast('معرفتش أطلّع الكشف — جرّب تاني', true); }
 }
+function bkListHtml(e){
+  var ids = Object.keys(e.res||{}), ph = ids.length ? bkRosterHtml(e) : '<div class="fx-hint">لسه محدش حجز.</div>';
+  return '<button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-rs-card bk-lst-card" style="width:min(96vw,520px);max-height:92vh">'
+    + '<div class="bk-ft" style="padding-left:44px">👥 الحاجزين — '+esc(e.title)+'</div>'+ph
+    + (e.id===KH_ID && ids.length ? '<div style="margin-top:10px"><button type="button" class="bk-btn sm bk-pri" style="width:100%" data-bk="rosterimg" data-id="'+esc(e.id)+'">🖼️ تحميل كشف الأسماء كصورة</button></div>' : '')
+    + bkAddHtml(e)+'</div>';
+}
+function bkListOpen(id){
+  var e = evt(id); if(!e) return;
+  var ov = overlay('bk-lst', bkListHtml(e)); ov.dataset.eid = id;
+  ov.addEventListener('click', function(ev){ if(ev.target===ov) ov.remove(); });
+}
+function bkListRe(){
+  var ov = document.querySelector('.bk-ov.bk-lst'); if(!ov) return;
+  var e = evt(ov.dataset.eid); if(!e){ ov.remove(); return; }
+  var card = ov.querySelector('.bk-lst-card'), top = card ? card.scrollTop : 0, qi = ov.querySelector('.bk-rq'), qv = qi ? qi.value : '';
+  ov.innerHTML = bkListHtml(e);
+  var c2 = ov.querySelector('.bk-lst-card'); if(c2) c2.scrollTop = top;
+  var q2 = ov.querySelector('.bk-rq'); if(q2 && qv){ q2.value = qv; bkRF(ov.querySelector('.bk-rost')); }
+}
 function bkInit(n){ var w = String(n||'').trim().split(/\s+/); return esc((w[0]||'').charAt(0)+(w[1]||'').charAt(0)); }
 function bkRosterHtml(e){
   var d = dep(e), ids = Object.keys(e.res||{}).sort(function(x,y){ return (+(R(e,x)||{}).ts||0) - (+(R(e,y)||{}).ts||0); });
@@ -48850,7 +48870,7 @@ function evAdmin(e){
   var k = cat(e.cat), ids = Object.keys(e.res||{}), cap = +e.cap>0, past = isPast(e), open = e.status!=='closed', d = dep(e);
   var pct = cap ? Math.min(100, Math.round(booked(e)/e.cap*100)) : 0;
   var att = Object.keys(e.att||{}).length, im = B.imgs[e.id] || (loadImgs(e.id), {});
-  var rows = ids.length ? bkRosterHtml(e) : '';
+  var rows = '';
   var wl = Object.keys(e.wait||{}).sort(function(a,b){ return e.wait[a]-e.wait[b]; });
   var wrows = wl.map(function(pid,i){ return '<div class="bk-row"><div class="bk-who">'+av(person(pid))+'<b>'+(i+1)+'. '+esc(pname(pid))+'</b></div><button type="button" class="bk-x" data-bk="kickwait" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'">✕</button></div>'; }).join('');
   var add = bkAddHtml(e);
@@ -48858,7 +48878,7 @@ function evAdmin(e){
     + '<div class="bk-ahead">'+(im.cover?'<span class="bk-athumb" style="background-image:url('+im.cover+')"></span>':'<span class="bk-ai">'+ci(e.icon||(k&&k.icon)||'📅')+'</span>')+'<div class="bk-at"><b>'+esc(e.title)+'</b>'+(e.hidden?' <em class="bk-b wn">🙈 مخفية عن المشاركين</em>':'')+'<small>'+esc((k?k.title+' · ':'')+longDate(e)+(e.time?' · '+timeTxt(e):''))+'</small></div><span class="bk-st '+(past?'p':((open&&!deadlinePassed(e))?'o':'c'))+'">'+(past?'انتهت':(open?(deadlinePassed(e)?'انتهى الموعد':'مفتوح'):'مقفول'))+'</span></div>'
     + (cap ? '<div class="bk-seats"><div class="bk-bar"><i style="width:'+pct+'%"></i></div><small>'+booked(e)+' / '+e.cap+' مقعد ('+ids.length+' حجز)'+(wl.length?' · '+wl.length+' انتظار':'')+(att?' · '+att+' حضر':'')+(d?' · عربون '+d:'')+'</small></div>' : '<div class="bk-seats"><small>'+ids.length+' محجوز · بدون حد أقصى'+(att?' · '+att+' حضر':'')+(d?' · عربون '+d:'')+'</small></div>')
     + ((lastTs(e)||stopsOf(e).length||progOf(e).length||Object.keys(e.rt||{}).length) ? '<div style="margin-top:8px;font-size:12px;opacity:.8">'+(lastTs(e) ? '⏰ آخر حجز: '+new Date(lastTs(e)).toLocaleString('ar-EG',{day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '')+(stopsOf(e).length ? ' · 🚌 '+stopsOf(e).length+' نقطة' : '')+(progOf(e).length ? ' · 📋 برنامج' : '')+(Object.keys(e.rt||{}).length ? ' · ⭐ '+(Object.keys(e.rt).reduce(function(a,k){ return a+(+e.rt[k].s||0); },0)/Object.keys(e.rt).length).toFixed(1)+' ('+Object.keys(e.rt).length+')' : '')+'</div>' : '')
-    + '<details class="bk-det"><summary>👥 المحجوزين ('+ids.length+')</summary>'+(rows || '<div class="fx-hint">لسه حد ما حجزش.</div>')+add+'</details>'
+    + '<button type="button" class="bk-btn bk-pri bk-wide" style="margin-top:10px;width:100%" data-bk="bklist" data-id="'+esc(e.id)+'">👥 الحاجزين ('+ids.length+') ‹</button>'
     + (wl.length ? '<details class="bk-det"><summary>⏳ قايمة الانتظار ('+wl.length+')</summary>'+wrows+'</details>' : '')
     + (function(){
         var id = esc(e.id), B_ = function(act, label, cls){ return '<button type="button" class="bk-btn sm'+(cls?' '+cls:'')+'" data-bk="'+act+'" data-id="'+id+'">'+label+'</button>'; };
@@ -49118,7 +49138,7 @@ async function joinWait(id, ex){
   await refresh();
 }
 function mut(id, fn){ return ju(KEY, function(o){ o = base(o); var e = o.events.find(function(x){ return x.id===id; }); if(e) fn(e, o); return o; }); }
-function refresh(){ return load(true).then(render); }
+function refresh(){ return load(true).then(render).then(function(v){ try{ bkListRe(); }catch(_){} return v; }); }
 async function addEvent(){
   var title = gv('bk-title'), date = gv('bk-date'), c = gv('bk-cat');
   if(!c){ showToast('أضف نوع الأول', true); return; }
@@ -49422,6 +49442,7 @@ document.addEventListener('click', function(ev){
   else if(a==='ticket') openTicket(id);
   else if(a==='rosterimg'){ var er3 = evt(id); if(er3) khRosterImage(er3); else showToast('الفعالية مش متحمّلة، حدّث وجرّب', true); }
   else if(a==='rfilt'){ var bx = el.closest('.bk-rost'); if(bx){ [].forEach.call(bx.querySelectorAll('.bk-r-chip'), function(c){ c.classList.toggle('on', c===el); }); bkRF(bx); } }
+  else if(a==='bklist') bkListOpen(id);
   else if(a==='grow'){ var eg0 = evt(id), rg0 = eg0 && R(eg0, pid); if(!eg0||!rg0) return; bkGuestSheet(eg0, pid, +el.dataset.gi); }
   else if(a==='rowinfo'){ var er = evt(id), rr0 = er && R(er, pid); if(!er||!rr0) return; bkRowSheet(er, pid, rr0); }
   else if(a==='aticket'){ var ea = evt(id), ra = ea && R(ea, pid); if(!ea||!ra){ showToast('مفيش حجز للمشارك ده', true); return; } khTicket(ea, pid, ra); }
