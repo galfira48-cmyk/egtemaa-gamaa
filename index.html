@@ -500,6 +500,16 @@ body:has(.snp) .room-chat-launcher:not(.open),body:has(.snp) .att-fab{display:no
     html.desk-mode .bnav-quick{ max-width:620px; }
   }
   @media (min-width:1600px) and (orientation:landscape){ html.desk-mode .desk-cols{ column-count:3; } }
+  /* ---------- admin booking card buttons ---------- */
+  .bk-ag{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+  .bk-ag .bk-btn{ width:100%; margin:0; min-height:44px; padding:10px 8px; border-radius:14px; font-size:13.5px; font-weight:800; line-height:1.25; display:flex; align-items:center; justify-content:center; text-align:center; white-space:normal; box-shadow:none; background:rgba(255,255,255,.07); color:inherit; border:1px solid rgba(255,255,255,.14); }
+  .bk-ag .bk-btn.bk-pri{ min-height:54px; font-size:15px; background:linear-gradient(180deg,#ffe29a,#e9b54a); color:#0b1a45; border-color:transparent; box-shadow:0 6px 16px -8px rgba(233,181,74,.7); }
+  .bk-ag .bk-btn.danger{ color:#ff9aa6; border-color:rgba(255,120,140,.4); background:rgba(255,80,110,.08); }
+  .bk-ag-lab{ margin:14px 2px 0; font-size:12px; font-weight:800; opacity:.65; letter-spacing:.2px; }
+  .bk-ag-main{ margin-top:12px; }
+  .bk-ag-more{ margin-top:12px; }
+  .bk-ag-foot{ margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,.1); }
+  @media (min-width:900px){ .bk-ag{ grid-template-columns:repeat(4,1fr); } .bk-ag-main{ grid-template-columns:1fr 1fr; } .bk-ag-foot{ grid-template-columns:1fr 1fr; } }
   a,button,input{font-family:inherit;}
   button{cursor:pointer; border:none; background:none; color:inherit;}
   input{color:inherit;}
@@ -48746,23 +48756,20 @@ function evAdmin(e){
     + ((lastTs(e)||stopsOf(e).length||progOf(e).length||Object.keys(e.rt||{}).length) ? '<div style="margin-top:8px;font-size:12px;opacity:.8">'+(lastTs(e) ? '⏰ آخر حجز: '+new Date(lastTs(e)).toLocaleString('ar-EG',{day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '')+(stopsOf(e).length ? ' · 🚌 '+stopsOf(e).length+' نقطة' : '')+(progOf(e).length ? ' · 📋 برنامج' : '')+(Object.keys(e.rt||{}).length ? ' · ⭐ '+(Object.keys(e.rt).reduce(function(a,k){ return a+(+e.rt[k].s||0); },0)/Object.keys(e.rt).length).toFixed(1)+' ('+Object.keys(e.rt).length+')' : '')+'</div>' : '')
     + '<details class="bk-det"><summary>👥 المحجوزين ('+ids.length+')</summary>'+(rows||'<div class="fx-hint">لسه حد ما حجزش.</div>')+add+'</details>'
     + (wl.length ? '<details class="bk-det"><summary>⏳ قايمة الانتظار ('+wl.length+')</summary>'+wrows+'</details>' : '')
-    + '<div class="bk-aacts"><button type="button" class="bk-btn sm" data-bk="manifest" data-id="'+esc(e.id)+'">🚌 قايمة الركاب</button><button type="button" class="bk-btn sm" data-bk="scan" data-id="'+esc(e.id)+'">📷 مسح التذاكر</button>'
-    + '<button type="button" class="bk-btn sm ghost" data-bk="remind" data-id="'+esc(e.id)+'">🔔 ذكّر المحجوزين</button>'
-    + (isPast(e)||isClosed(e)||seatsLeft(e)===0 ? '' : '<button type="button" class="bk-btn sm" data-bk="nudge" data-id="'+esc(e.id)+'">⏳ نبّه اللي لسه ما حجزوش</button>')
-    + '<button type="button" class="bk-btn sm ghost" data-bk="msg" data-id="'+esc(e.id)+'">📣 رسالة للحاجزين</button>'
-    + '<button type="button" class="bk-btn sm ghost" data-bk="estats" data-id="'+esc(e.id)+'">📊 إحصائيات</button>'
-    + '<button type="button" class="bk-btn sm ghost" data-bk="toggle" data-id="'+esc(e.id)+'">'+(open?'🔒 اقفل':'🔓 افتح')+'</button>'
-    + '<button type="button" class="bk-btn sm ghost" data-bk="cap" data-id="'+esc(e.id)+'">✏️ السعة</button>'
-    + '<button type="button" class="bk-btn sm" data-bk="edest" data-id="'+esc(e.id)+'">🏛️ مكان الرحلة ولينكه'+(e.destMaps?' ✅':'')+'</button>'
-    + '<button type="button" class="bk-btn sm ghost" data-bk="bkset" data-id="'+esc(e.id)+'">⚙️ إعدادات الحجز</button>'
-    + (e.id===KH_ID ? '<button type="button" class="bk-btn sm'+(e.hidden?'':' ghost')+'" data-bk="khhide" data-id="'+esc(e.id)+'">'+(e.hidden?'👁️ إظهار رحلة أسيوط للمشاركين':'🙈 إخفاء رحلة أسيوط عن المشاركين')+'</button>' : '')
-    + (e.id===KH_ID ? '<button type="button" class="bk-btn sm" data-bk="adaud" data-id="'+esc(e.id)+'">📢 مين يشوف الرحلة ('+((e.adTo&&e.adTo.length)?e.adTo.length+' بس':'الكل')+')</button>' : '')
-    + '<button type="button" class="bk-btn sm ghost" data-bk="eimg" data-id="'+esc(e.id)+'">🖼️ الغلاف</button>'
-    + (im.cover ? '<button type="button" class="bk-btn sm" data-bk="ecrop" data-id="'+esc(e.id)+'">✂️ قص الغلاف</button>' : '')
-    + '<button type="button" class="bk-btn sm ghost" data-bk="eph" data-id="'+esc(e.id)+'">📷 صور المكان'+((im.photos||[]).length?' ('+im.photos.length+')':'')+'</button>'
-    + ((im.cover||(im.photos||[]).length) ? '<button type="button" class="bk-btn sm ghost" data-bk="eclr" data-id="'+esc(e.id)+'">🧹 مسح الصور</button>' : '')
-    + '<button type="button" class="bk-btn sm ghost" data-bk="copy" data-id="'+esc(e.id)+'">📋 نسخ القايمة</button>'
-    + '<button type="button" class="bk-btn sm ghost danger" data-bk="del" data-id="'+esc(e.id)+'">🗑️</button></div></div>';
+    + (function(){
+        var id = esc(e.id), B_ = function(act, label, cls){ return '<button type="button" class="bk-btn sm'+(cls?' '+cls:'')+'" data-bk="'+act+'" data-id="'+id+'">'+label+'</button>'; };
+        var canNudge = !(isPast(e)||isClosed(e)||seatsLeft(e)===0);
+        var main = B_('manifest','🚌 قايمة الركاب','bk-pri') + B_('scan','📷 مسح التذاكر','bk-pri');
+        var comm = B_('remind','🔔 ذكّر المحجوزين') + (canNudge ? B_('nudge','⏳ نبّه اللي لسه') : '') + B_('msg','📣 رسالة للحاجزين') + B_('estats','📊 إحصائيات');
+        var sets = B_('toggle', open?'🔒 اقفل الحجز':'🔓 افتح الحجز') + B_('cap','✏️ السعة') + B_('edest','🏛️ مكان الرحلة'+(e.destMaps?' ✅':'')) + B_('bkset','⚙️ إعدادات الحجز')
+          + (e.id===KH_ID ? B_('khhide', e.hidden?'👁️ إظهار للمشاركين':'🙈 إخفاء عن المشاركين') + B_('adaud','📢 مين يشوف ('+((e.adTo&&e.adTo.length)?e.adTo.length+' بس':'الكل')+')') : '')
+          + B_('eimg','🖼️ الغلاف') + (im.cover ? B_('ecrop','✂️ قص الغلاف') : '') + B_('eph','📷 صور المكان'+((im.photos||[]).length?' ('+im.photos.length+')':''))
+          + ((im.cover||(im.photos||[]).length) ? B_('eclr','🧹 مسح الصور') : '');
+        return '<div class="bk-ag bk-ag-main">'+main+'</div>'
+          + '<div class="bk-ag-lab">تواصل ومتابعة</div><div class="bk-ag">'+comm+'</div>'
+          + '<details class="bk-det bk-ag-more"><summary>🛠️ إعدادات الرحلة والصور</summary><div class="bk-ag">'+sets+'</div></details>'
+          + '<div class="bk-ag bk-ag-foot">'+B_('copy','📋 نسخ القايمة')+B_('del','🗑️ حذف','danger')+'</div></div>';
+      })();
 }
 window.FXADMIN = window.FXADMIN || {};
 window.FXADMIN.book = function(){
