@@ -228,7 +228,13 @@ window.GLV_PUSH = {
   function applyAutoScale(){
     if (!('zoom' in document.documentElement.style)) return; // unsupported browser: leave as-is
     var vw = window.innerWidth || document.documentElement.clientWidth || DESIGN_WIDTH;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 800;
     var z = vw / DESIGN_WIDTH;
+    /* اللاب/الشاشات العريضة: الزوم بيتحسب من الارتفاع مش من العرض، عشان الصفحة ما تتكبّرش وتتقص ويبقى النَّافبار والكروت ظاهرين كاملين */
+    var desk = vw >= 900 && vw > vh;
+    if (desk) z = 1;
+    document.documentElement.classList.toggle('desk-mode', desk);
+    var deskFlip = (window.__lastDesk !== undefined && window.__lastDesk !== desk); window.__lastDesk = desk;
     if (z < MIN_ZOOM) z = MIN_ZOOM;
     if (z > MAX_ZOOM) z = MAX_ZOOM;
     z = Math.round(z * 100) / 100;
@@ -241,7 +247,7 @@ window.GLV_PUSH = {
     if (lastZoom === null || changed) document.documentElement.style.zoom = z;
     lastZoom = z;
     // re-render so any visible QR codes regenerate crisp at the new zoom level
-    if (changed && !snzFlip) safeRender();
+    if ((changed && !snzFlip) || deskFlip) safeRender();
   }
   document.addEventListener('focusout', function(){
     if (!pendingRender) return;
@@ -481,6 +487,19 @@ body:has(.snp) .room-chat-launcher:not(.open),body:has(.snp) .att-fab{display:no
   .theme-toggle-btn .tt-ico{display:inline-block; transition:transform .45s cubic-bezier(.34,1.56,.64,1), opacity .3s ease;}
   .display{font-family:'Cairo',sans-serif;}
   #app{max-width:480px; margin:0 auto; min-height:100vh; padding:0 16px 40px; position:relative;}
+
+  /* ---------- desktop / laptop: full-screen layout ---------- */
+  @media (min-width:900px) and (orientation:landscape){
+    html.desk-mode #app{ max-width:1000px; width:100%; padding:0 clamp(20px,3vw,48px) 130px; min-height:100vh; box-sizing:border-box; }
+    html.desk-mode #app[data-view="profile"], html.desk-mode #app[data-view="me"]{ max-width:none; }
+    html.desk-mode #app[data-view^="room-"], html.desk-mode #app[data-view^="game-"], html.desk-mode #app[data-view="games-solo-cat"], html.desk-mode #app[data-view="splash"], html.desk-mode #app[data-view="login"], html.desk-mode #app[data-view="signup"], html.desk-mode #app[data-view="welcome"]{ max-width:640px; }
+    html.desk-mode .desk-cols{ column-count:2; column-gap:22px; padding-top:8px; }
+    html.desk-mode .desk-cols > *{ break-inside:avoid; -webkit-column-break-inside:avoid; margin-top:0; margin-bottom:18px; box-sizing:border-box; max-width:100%; }
+    html.desk-mode .desk-cols > .section-title{ break-after:avoid; margin-top:4px; }
+    html.desk-mode .bnav-bar{ max-width:620px; height:68px; }
+    html.desk-mode .bnav-quick{ max-width:620px; }
+  }
+  @media (min-width:1600px) and (orientation:landscape){ html.desk-mode .desk-cols{ column-count:3; } }
   a,button,input{font-family:inherit;}
   button{cursor:pointer; border:none; background:none; color:inherit;}
   input{color:inherit;}
@@ -35128,6 +35147,18 @@ function render(){
   }
   app.innerHTML = html;
   app.classList.toggle('is-admin', state.view==='admin');
+  app.setAttribute('data-view', state.view||'');
+  try{
+    if(document.documentElement.classList.contains('desk-mode') && (state.view==='profile'||state.view==='me')){
+      var _w=document.createElement('div'); _w.className='desk-cols';
+      Array.prototype.slice.call(app.children).forEach(function(k){
+        if(k.classList.contains('top-bar')||k.classList.contains('glx-sbar')||k.classList.contains('back-row')) return;
+        var ps=getComputedStyle(k).position; if(ps==='fixed'||ps==='absolute'||k.tagName==='SCRIPT'||k.tagName==='STYLE') return;
+        _w.appendChild(k);
+      });
+      app.appendChild(_w);
+    }
+  }catch(e){}
   /* الأنيميشن ده (فيد + حركة خفيفة) لازم يشتغل بس لما فعلاً بنتنقل بين شاشات (go/goBack) —
      مش في كل مرة الشاشة نفسها بترندر تاني (زي تحديثات polling الغرفة كل ثانيتين أو بعد كل حركة في اللعبة)،
      عشان كده كانت الشاشة بتـ"اهتز" في إكس أو والكونكت فور كل ما اللوح يتحدث. */
@@ -48701,13 +48732,14 @@ function evAdmin(e){
       + (came ? '<em class="bk-b ok">✅ حضر</em>' : '') + (r.via==='wait' ? '<em class="bk-b">من الانتظار</em>' : '') + (r.stop ? '<em class="bk-b">🚌 '+esc(r.stop)+'</em>' : '');
     return '<div class="bk-row"><div class="bk-who">'+av(person(pid))+'<div><b>'+esc(pname(pid))+(r.name && r.name!==pname(pid) ? ' — '+esc(r.name) : '')+'</b>'+((r.phone||khAccPhone(pid)) ? '<div style="font-size:12px;opacity:.9;"><a href="tel:'+esc(r.phone||khAccPhone(pid))+'" dir="ltr">📞 '+esc(r.phone||khAccPhone(pid))+'</a></div>' : '')+(gOf(r).length ? '<div style="font-size:12px;opacity:.9;">👥 +'+gOf(r).length+': '+esc(gOf(r).join('، '))+'</div>' : '')+'<div class="bk-bs">'+badges+'<code>'+tcode(e.id,pid)+'</code></div>'+(r.note ? '<div style="margin-top:3px;font-size:11.5px;opacity:.75">📝 '+esc(r.note)+'</div>' : '')+'</div></div><div class="bk-ra">'
       + (d && !r.paid ? '<button type="button" class="bk-mini" data-bk="markpaid" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'" title="تأكيد استلام العربون كاش">💵</button>' : '')
+      + (e.id===KH_ID ? '<button type="button" class="bk-mini" data-bk="aticket" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'" title="تذكرة المخدوم — حفظ أو إرسال">🎫</button>' : '')
       + '<button type="button" class="bk-mini" data-bk="att" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'" title="تسجيل/إلغاء الحضور">'+(came?'↩︎':'✅')+'</button>'
       + '<button type="button" class="bk-x" data-bk="kick" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'" title="شيله من الحجز">✕</button></div></div>';
   }).join('');
   var wl = Object.keys(e.wait||{}).sort(function(a,b){ return e.wait[a]-e.wait[b]; });
   var wrows = wl.map(function(pid,i){ return '<div class="bk-row"><div class="bk-who">'+av(person(pid))+'<b>'+(i+1)+'. '+esc(pname(pid))+'</b></div><button type="button" class="bk-x" data-bk="kickwait" data-id="'+esc(e.id)+'" data-pid="'+esc(pid)+'">✕</button></div>'; }).join('');
   var avail = PARTICIPANTS.filter(function(p){ return !(e.res||{})[p.id]; });
-  var add = avail.length ? '<div class="bk-add"><select id="bk-sel-'+esc(e.id)+'" class="field"><option value="">➕ احجز لمشارك…</option>'+avail.map(function(p){ return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'; }).join('')+'</select><button type="button" class="bk-btn sm" data-bk="addp" data-id="'+esc(e.id)+'">إضافة</button></div>' : '';
+  var add = avail.length ? '<div class="bk-add"><select id="bk-sel-'+esc(e.id)+'" class="field"><option value="">➕ احجز لمشارك…</option>'+avail.map(function(p){ return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'; }).join('')+'</select>'+(e.id===KH_ID ? '<input id="bk-gst-'+esc(e.id)+'" class="field" maxlength="200" placeholder="أسماء المرافقين (اختياري) — افصل بفاصلة" style="flex:1 1 100%;margin-top:6px">' : '')+'<button type="button" class="bk-btn sm" data-bk="addp" data-id="'+esc(e.id)+'">إضافة</button></div>' : '';
   return '<div class="card bk-acard'+(past?' past':'')+'">'
     + '<div class="bk-ahead">'+(im.cover?'<span class="bk-athumb" style="background-image:url('+im.cover+')"></span>':'<span class="bk-ai">'+ci(e.icon||(k&&k.icon)||'📅')+'</span>')+'<div class="bk-at"><b>'+esc(e.title)+'</b>'+(e.hidden?' <em class="bk-b wn">🙈 مخفية عن المشاركين</em>':'')+'<small>'+esc((k?k.title+' · ':'')+longDate(e)+(e.time?' · '+timeTxt(e):''))+'</small></div><span class="bk-st '+(past?'p':((open&&!deadlinePassed(e))?'o':'c'))+'">'+(past?'انتهت':(open?(deadlinePassed(e)?'انتهى الموعد':'مفتوح'):'مقفول'))+'</span></div>'
     + (cap ? '<div class="bk-seats"><div class="bk-bar"><i style="width:'+pct+'%"></i></div><small>'+booked(e)+' / '+e.cap+' مقعد ('+ids.length+' حجز)'+(wl.length?' · '+wl.length+' انتظار':'')+(att?' · '+att+' حضر':'')+(d?' · عربون '+d:'')+'</small></div>' : '<div class="bk-seats"><small>'+ids.length+' محجوز · بدون حد أقصى'+(att?' · '+att+' حضر':'')+(d?' · عربون '+d:'')+'</small></div>')
@@ -49112,9 +49144,17 @@ function khTicket(e, pid, r){
     + '<div class="kht-stub"><div class="kht-qr" id="bk-qr"></div><div class="kht-code" dir="ltr">'+tcode(e.id,pid)+'</div><div class="kht-seats">'+(n>1?'👥 '+fmtNum(n)+' أشخاص':'فرد واحد')+'</div></div>'
     + '<span class="kht-frame"></span><span class="kht-shine"></span></div></div>'
     + '<div class="kht-st">'+(came?'✅ تم تسجيل حضورك':(due?'⏳ العربون لسه ما اتدفعش':'🎟️ اعرض الكود عند الركوب · دوس عليه عشان يكبر'))+'</div>'
-    + '<button type="button" id="kht-save" class="kht-save">📥 حفظ على الهاتف</button></div>');
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button type="button" id="kht-save" class="kht-save">📥 حفظ الصورة</button>'+(String(pid)!==String(state.pid) ? '<button type="button" id="kht-wa" class="kht-save" style="background:linear-gradient(180deg,#7ee9a1,#25b865)">📤 ابعتها للمخدوم واتساب</button>' : '')+'</div></div>');
   var sv = document.getElementById('kht-save');
   if(sv) sv.onclick = function(){ khSaveTicket({places:destList(e), day:day, time:tm, price:e.price, name:r.name||pname(pid), code:tcode(e.id,pid), seats:(n>1?'👥 '+fmtNum(n)+' أشخاص':'فرد واحد')}); };
+  var wa = document.getElementById('kht-wa');
+  if(wa) wa.onclick = async function(){
+    var ph = String(r.phone||khAccPhone(pid)||'').replace(/\D/g,''); if(ph.charAt(0)==='0' && ph.length===11) ph = '2'+ph; else if(ph.slice(0,2)==='00') ph = ph.slice(2);
+    await khSaveTicket({places:destList(e), day:day, time:tm, price:e.price, name:r.name||pname(pid), code:tcode(e.id,pid), seats:(n>1?'👥 '+fmtNum(n)+' أشخاص':'فرد واحد')});
+    var msg = 'أهلاً '+(r.name||pname(pid))+' 🌿\nتم حجزك في رحلة تسبحة كيهك — أسيوط.\nكود التذكرة: '+tcode(e.id,pid)+'\nالتذكرة صورة مرفقة، اعرضها عند الركوب.';
+    window.open((ph ? 'https://wa.me/'+ph : 'https://wa.me/')+'?text='+encodeURIComponent(msg), '_blank');
+    showToast('ارفق صورة التذكرة اللي نزلت في الواتساب 📎');
+  };
   try{ createQR('bk-qr', {text:tpayload(e.id,pid), width:300, height:300, colorDark:'#0b1230', colorLight:'#ffffff', correctLevel: (window.QRCode && QRCode.CorrectLevel) ? QRCode.CorrectLevel.M : undefined}); }catch(err){ var q = document.getElementById('bk-qr'); if(q) q.textContent = 'الكود: '+tcode(e.id,pid); }
   var qb = document.getElementById('bk-qr');
   if(qb) qb.onclick = function(){ var cv = qb.querySelector('canvas'), im = qb.querySelector('img'), src = (im && im.src) || (cv && cv.toDataURL()); if(!src) return;
@@ -49226,6 +49266,7 @@ document.addEventListener('click', function(ev){
   else if(a==='ovclose'){ var o = el.closest('.bk-ov'); if(o) o.remove(); }
   else if(a==='view') openViewer(id, +el.dataset.i||0);
   else if(a==='ticket') openTicket(id);
+  else if(a==='aticket'){ var ea = evt(id), ra = ea && R(ea, pid); if(!ea||!ra){ showToast('مفيش حجز للمشارك ده', true); return; } khTicket(ea, pid, ra); }
   else if(a==='book'){ var pbi = document.querySelector('.bk2-gst[data-pre="'+id+'"] input'); if(pbi && !preAddFrom(id, pbi, true)) return; openBookForm(id, el.dataset.mode); }
   else if(a==='paydep') payDep(id);
   else if(a==='cancel') cancelBook(id);
@@ -49275,7 +49316,7 @@ document.addEventListener('click', function(ev){
   else if(a==='kick'){ var e1 = evt(id), r1 = e1 && R(e1, pid), pr1 = []; if(!e1||!r1) return; if(!confirm('تشيل '+pname(pid)+' من الحجز؟'+(r1.paid&&r1.via==='visa'?'\nهيتردّله العربون.':''))) return;
     ju(KEY, function(o){ o = base(o); pr1 = []; var x = o.events.find(function(y){ return y.id===id; }); if(x && x.res){ delete x.res[pid]; if(x.att) delete x.att[pid]; promoteIn(x, pr1); } return o; }).then(function(){ if(r1.paid && r1.via==='visa') return refund(pid, dep(e1), e1, 'اتشال الحجز'); }).then(function(){ notifyPromoted(pr1, e1); return refresh(); }); }
   else if(a==='kickwait') mut(id, function(e){ if(e.wait) delete e.wait[pid]; if(e.wi) delete e.wi[pid]; }).then(refresh);
-  else if(a==='addp'){ var s = document.getElementById('bk-sel-'+id); var v2 = s && s.value; if(!v2){ showToast('اختار مشارك الأول', true); return; } mut(id, function(e){ e.res = e.res||{}; if(+e.cap>0 && seatsOf(e)>=+e.cap) return; e.res[v2] = {ts:Date.now(), paid:0, via:'admin'}; if(e.wait) delete e.wait[v2]; }).then(refresh); }
+  else if(a==='addp'){ var s = document.getElementById('bk-sel-'+id); var v2 = s && s.value; if(!v2){ showToast('اختار مشارك الأول', true); return; } var gi = document.getElementById('bk-gst-'+id), gl = gi ? String(gi.value).split(/[\n،,]+/).map(function(z){ return z.trim(); }).filter(Boolean).slice(0,9) : [], full = false; mut(id, function(e){ e.res = e.res||{}; if(+e.cap>0 && seatsOf(e)+1+gl.length>+e.cap){ full = true; return; } var rec = {ts:Date.now(), paid:0, via:'admin'}; if(gl.length) rec.guests = gl; e.res[v2] = rec; if(e.wait) delete e.wait[v2]; }).then(refresh).then(function(){ var ek = evt(id), rk = ek && R(ek, v2); if(full){ showToast('الأماكن مش كفاية للعدد ده', true); return; } if(ek && ek.id===KH_ID && rk){ showToast('اتحجز ✅ — دي تذكرته'); khTicket(ek, v2, rk); } }); }
   else if(a==='markpaid'){ var e3 = evt(id); mut(id, function(x){ var rr = R(x, pid); if(rr){ rr.paid = Date.now(); rr.via = rr.via||'cash'; x.res[pid] = rr; } }).then(function(){ try{ pushNotification(pid, '✅ اتأكد استلام عربونك في «'+(e3?e3.title:'')+'»', '💵'); }catch(_){} showToast('اتأكد العربون ✅'); return refresh(); }); }
   else if(a==='att') mut(id, function(x){ x.att = x.att||{}; if(x.att[pid]) delete x.att[pid]; else x.att[pid] = Date.now(); }).then(refresh);
   else if(a==='scan') openScanner(id);
