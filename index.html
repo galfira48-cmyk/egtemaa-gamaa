@@ -48268,6 +48268,8 @@ function destList(e){ return String(e.dest||'').split(/\s+-\s+/).map(function(t)
 function hash(s){ var h = 2166136261; for(var i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h>>>0; }
 function tcode(evId, pid){ return ('000000'+hash(evId+'|'+pid+'|glv').toString(36).toUpperCase()).slice(-6); }
 function tpayload(evId, pid){ return 'GLV1|'+evId+'|'+pid+'|'+tcode(evId, pid); }
+function gtok(g){ return hash('g|'+g).toString(36); }
+function tpayloadG(evId, pid, g){ return 'GLV1|'+evId+'|'+pid+'~'+gtok(g)+'|'+tcode(evId, mfKey(pid, g)); }
 
 /* ---------- تذكير تلقائي للمحجوزين (النهاردة/بكرة) ---------- */
 function runReminders(){
@@ -48917,7 +48919,7 @@ function evAdmin(e){
     + (function(){
         var id = esc(e.id), B_ = function(act, label, cls){ return '<button type="button" class="bk-btn sm'+(cls?' '+cls:'')+'" data-bk="'+act+'" data-id="'+id+'">'+label+'</button>'; };
         var canNudge = !(isPast(e)||isClosed(e)||seatsLeft(e)===0);
-        var main = B_('manifest','🚌 قايمة الركاب','bk-pri') + B_('scan','📷 مسح التذاكر','bk-pri') + (e.id===KH_ID && ids.length ? B_('rosterimg','🖼️ تحميل كشف الأسماء كصورة','bk-pri bk-wide') : '');
+        var main = B_('manifest','🚌 قايمة الركاب','bk-pri') + B_('scan','📷 مسح التذاكر','bk-pri') + (!isPast(e) && +e.cap>0 ? B_('bus2','➕ افتح أتوبيس احتياطي (+33)'+((+e.buses||1)>1 ? ' — '+(+e.buses)+' أتوبيسات' : ''),'bk-wide') : '') + (e.id===KH_ID && ids.length ? B_('rosterimg','🖼️ تحميل كشف الأسماء كصورة','bk-pri bk-wide') : '');
         var comm = B_('remind','🔔 ذكّر المحجوزين') + (canNudge ? B_('nudge','⏳ نبّه اللي لسه') : '') + B_('msg','📣 رسالة للحاجزين') + B_('estats','📊 إحصائيات');
         var sets = B_('toggle', open?'🔒 اقفل الحجز':'🔓 افتح الحجز') + B_('cap','✏️ السعة') + B_('edest','🏛️ مكان الرحلة'+(e.destMaps?' ✅':'')) + B_('bkset','⚙️ إعدادات الحجز')
           + (e.id===KH_ID ? B_('khhide', e.hidden?'👁️ إظهار للمشاركين':'🙈 إخفاء عن المشاركين') + B_('adaud','📢 مين يشوف ('+((e.adTo&&e.adTo.length)?e.adTo.length+' بس':'الكل')+')') : '')
@@ -49324,7 +49326,9 @@ function khTicket(e, pid, r, gi){
     window.open((ph ? 'https://wa.me/'+ph : 'https://wa.me/')+'?text='+encodeURIComponent(msg), '_blank');
     showToast('ارفق صورة التذكرة اللي نزلت في الواتساب 📎');
   };
-  try{ createQR('bk-qr', {text:tpayload(e.id,tk), width:300, height:300, colorDark:'#0b1230', colorLight:'#ffffff', correctLevel: (window.QRCode && QRCode.CorrectLevel) ? QRCode.CorrectLevel.M : undefined}); }catch(err){ var q = document.getElementById('bk-qr'); if(q) q.textContent = 'الكود: '+tcode(e.id,tk); }
+  var qtxt = isG ? tpayloadG(e.id, pid, gName) : tpayload(e.id, tk), qok = false;
+  [ 'M', 'L' ].forEach(function(lv){ if(qok) return; try{ var qh = document.getElementById('bk-qr'); if(qh) qh.innerHTML = ''; createQR('bk-qr', {text:qtxt, width:300, height:300, colorDark:'#0b1230', colorLight:'#ffffff', correctLevel: (window.QRCode && QRCode.CorrectLevel) ? QRCode.CorrectLevel[lv] : undefined}); qok = !!(qh && (qh.querySelector('canvas') || qh.querySelector('img'))); }catch(err){ console.error('qr '+lv, err); } });
+  if(!qok){ var q = document.getElementById('bk-qr'); if(q) q.textContent = 'الكود: '+tcode(e.id,tk); }
   var qb = document.getElementById('bk-qr');
   if(qb) qb.onclick = function(){ var cv = qb.querySelector('canvas'), im = qb.querySelector('img'), src = (im && im.src) || (cv && cv.toDataURL()); if(!src) return;
     var big = document.createElement('div'); big.className = 'kht-big'; big.innerHTML = '<img alt="QR" src="'+src+'">'; big.onclick = function(){ big.remove(); }; qb.closest('.bk-ov').appendChild(big); };
@@ -49423,8 +49427,10 @@ function openScanner(id){
     var parts = raw.split('|');
     if(parts[0]!=='GLV1' || parts.length<4){ say('bad','❌ ده مش QR تذكرة جلافيرا'); return; }
     if(parts[1]!==id){ var other = evt(parts[1]); say('bad','❌ تذكرة فعالية تانية'+(other?': «'+esc(other.title)+'»':'')); return; }
-    if(tcode(parts[1], parts[2])!==parts[3]){ say('bad','❌ تذكرة غير صالحة'); return; }
-    checkin(parts[2]);
+    var key = parts[2], ti = key.indexOf('~');
+    if(tcode(parts[1], key)!==parts[3] && ti>0){ var xg = evt(parts[1]), rg = xg && R(xg, key.slice(0,ti)), gm = rg ? gOf(rg).filter(function(g){ return gtok(g)===key.slice(ti+1); })[0] : null; if(gm) key = mfKey(key.slice(0,ti), gm); }
+    if(tcode(parts[1], key)!==parts[3]){ say('bad','❌ تذكرة غير صالحة'); return; }
+    checkin(key);
   }
   ov.querySelector('#bk-sc-x').onclick = stop;
   ov.querySelector('#bk-sc-go').onclick = function(){
@@ -49529,6 +49535,9 @@ document.addEventListener('click', function(ev){
     if(!confirm(nh ? 'تخفي رحلة أسيوط (تسبحة كيهك) عن كل المشاركين؟\nهتختفي من الصفحة الرئيسية والإعلان والحجز والتذكيرات، وحجوزاتهم هتفضل محفوظة وترجع لما تظهرها.' : 'تظهر رحلة أسيوط للمشاركين تاني؟')) return;
     mut(id, function(x){ if(nh) x.hidden = true; else delete x.hidden; }).then(function(){ try{ khClose(); }catch(_){} showToast(nh ? '🙈 رحلة أسيوط اتخفت عن المشاركين' : '👁️ رحلة أسيوط ظهرت للمشاركين'); return refresh(); }); }
   else if(a==='toggle') mut(id, function(e){ e.status = e.status==='closed' ? 'open' : 'closed'; }).then(refresh);
+  else if(a==='bus2'){ var eb = evt(id); if(!eb) return; var c0 = +eb.cap||0; if(!(c0>0)){ showToast('الحجز مفتوح بدون حد، مفيش داعي', true); return; }
+    if(!confirm('تفتح أتوبيس احتياطي؟\nالأماكن هتزيد 33 (من '+c0+' لـ '+(c0+33)+') وأي حد في قايمة الانتظار هيتنقل للحجز تلقائي.')) return;
+    var prb = []; ju(KEY, function(o){ o = base(o); prb = []; var x = o.events.find(function(y){ return y.id===id; }); if(x){ x.cap = (+x.cap||0)+33; x.buses = (+x.buses||1)+1; promoteIn(x, prb); } return o; }).then(function(){ notifyPromoted(prb, eb); showToast('اتفتح أتوبيس احتياطي ✅ السعة '+(c0+33)+(prb.length ? ' — اتنقل '+prb.length+' من الانتظار' : '')); return refresh(); }); }
   else if(a==='cap'){ var e = evt(id); if(!e) return; var v = prompt('عدد الأماكن (0 = مفتوح بدون حد)', e.cap||0); if(v===null) return; var n = Math.max(0, Math.min(2000, parseInt(v,10)||0)); var pr = []; ju(KEY, function(o){ o = base(o); pr = []; var x = o.events.find(function(y){ return y.id===id; }); if(x){ x.cap = n; promoteIn(x, pr); } return o; }).then(function(){ notifyPromoted(pr, e); return refresh(); }); }
   else if(a==='kick'){ var e1 = evt(id), r1 = e1 && R(e1, pid), pr1 = []; if(!e1||!r1) return; if(!confirm('تشيل '+pname(pid)+' من الحجز؟'+(r1.paid&&r1.via==='visa'?'\nهيتردّله العربون.':''))) return;
     ju(KEY, function(o){ o = base(o); pr1 = []; var x = o.events.find(function(y){ return y.id===id; }); if(x && x.res){ delete x.res[pid]; if(x.att) delete x.att[pid]; promoteIn(x, pr1); } return o; }).then(function(){ if(r1.paid && r1.via==='visa') return refund(pid, dep(e1), e1, 'اتشال الحجز'); }).then(function(){ notifyPromoted(pr1, e1); return refresh(); }); }
