@@ -48335,7 +48335,13 @@ function tickCd(){
     } else { var b2 = el.querySelector('b'); if(b2) b2.textContent = cdTxt(ms) || el.dataset.done || '—'; }
   });
 }
+function canSeeRoster(e){ return !!(e && state.pid && Array.isArray(e.viewers) && e.viewers.indexOf(String(state.pid))>=0); }
 function seatsHtml2(e){
+  var h = seatsHtml2b(e);
+  if(canSeeRoster(e)) h = h.replace('<div class="bk2-seat', '<div data-bk="rosterview" data-id="'+esc(e.id)+'" style="cursor:pointer" title="اضغط لعرض الأسماء" class="bk2-seat').replace('</div></div>', '</div></div>') + '<div class="fx-hint" style="margin:-4px 0 6px;text-align:center">👆 اضغط على العدد لعرض الأسماء</div>';
+  return h;
+}
+function seatsHtml2b(e){
   var cap = +e.cap>0, n = booked(e), left = seatsLeft(e);
   if(!cap) return '<div class="bk2-seat"><div class="bk2-sl"><span><b>'+fmtNum(n)+'</b> محجوز</span><em>الأماكن مفتوحة</em></div></div>';
   var pct = Math.min(100, Math.round(n/e.cap*100)), hot = left>0 && left<=3, full = left===0;
@@ -48971,7 +48977,7 @@ function evAdmin(e){
         var main = B_('manifest','🚌 قايمة الركاب','bk-pri') + B_('scan','📷 مسح التذاكر','bk-pri') + '' + (e.id===KH_ID && ids.length ? B_('rosterimg','🖼️ تحميل كشف الأسماء كصورة','bk-pri bk-wide') : '');
         var comm = B_('remind','🔔 ذكّر المحجوزين') + (canNudge ? B_('nudge','⏳ نبّه اللي لسه') : '') + B_('msg','📣 رسالة للحاجزين') + B_('estats','📊 إحصائيات');
         var sets = B_('toggle', open?'🔒 اقفل الحجز':'🔓 افتح الحجز') + B_('cap','✏️ السعة') + B_('edest','🏛️ مكان الرحلة'+(e.destMaps?' ✅':'')) + B_('bkset','⚙️ إعدادات الحجز')
-          + (e.id===KH_ID ? B_('khhide', e.hidden?'👁️ إظهار للمشاركين':'🙈 إخفاء عن المشاركين') + B_('adaud','📢 مين يشوف ('+((e.adTo&&e.adTo.length)?e.adTo.length+' بس':'الكل')+')') : '')
+          + (e.id===KH_ID ? B_('khhide', e.hidden?'👁️ إظهار للمشاركين':'🙈 إخفاء عن المشاركين') + B_('vwaud','👁️ مين يشوف الأسماء ('+((e.viewers&&e.viewers.length)||0)+')') + B_('adaud','📢 مين يشوف ('+((e.adTo&&e.adTo.length)?e.adTo.length+' بس':'الكل')+')') : '')
           + B_('eimg','🖼️ الغلاف') + (im.cover ? B_('ecrop','✂️ قص الغلاف') : '') + B_('eph','📷 صور المكان'+((im.photos||[]).length?' ('+im.photos.length+')':''))
           + ((im.cover||(im.photos||[]).length) ? B_('eclr','🧹 مسح الصور') : '');
         return '<div class="bk-ag bk-ag-main">'+main+'</div>'
@@ -49687,6 +49693,10 @@ document.addEventListener('click', function(ev){
     mut(id, function(x){ if(dn) x.dest = dn; else delete x.dest; if(dl) x.destMaps = dl; else delete x.destMaps; }).then(function(){ showToast('اتحفظ مكان الرحلة 🏛️'); return refresh(); });
   }
   else if(a==='adaud') khAudience(id);
+  else if(a==='vwaud') openViewers(id);
+  else if(a==='vwpick'){ var vo = el.closest('.bk-ov'); if(vo) vo.querySelectorAll('.vw-chk').forEach(function(c){ if(c.closest('label').style.display!=='none') c.checked = el.dataset.v==='1'; }); }
+  else if(a==='vwsave'){ var vo2 = el.closest('.bk-ov'); if(vo2){ var vids = Array.prototype.map.call(vo2.querySelectorAll('.vw-chk:checked'), function(c){ return c.value; }); mut(id, function(x){ if(vids.length) x.viewers = vids; else delete x.viewers; }).then(function(){ vo2.remove(); showToast(vids.length ? 'اتفعّلت رؤية الأسماء لـ '+vids.length+' مشارك 👁️' : 'اتلغت رؤية الأسماء'); return refresh(); }); } }
+  else if(a==='rosterview') openRosterView(id);
   else if(a==='adall'){ var cl = el.closest('.bk-ov'); if(cl) khAudSync(cl); }
   else if(a==='adpick'){ var cl2 = el.closest('.bk-ov'); if(cl2){ cl2.querySelectorAll('.kh-chk').forEach(function(c){ if(c.closest('label').style.display!=='none') c.checked = el.dataset.v==='1'; }); khAudSync(cl2); } }
   else if(a==='adsave') khAudSave(id, el.closest('.bk-ov'));
@@ -49972,6 +49982,29 @@ function khAudSync(ov){
   var all = ov.querySelector('#kh-all').checked, n = ov.querySelectorAll('.kh-chk:checked').length;
   ov.querySelector('#kh-list').style.opacity = all ? '.4' : '1'; ov.querySelector('#kh-list').style.pointerEvents = all ? 'none' : 'auto';
   ov.querySelector('#kh-cnt').textContent = all ? 'الرحلة هتظهر لكل المشاركين' : ('اخترت '+n+' مشارك');
+}
+function openViewers(id){
+  var e = evt(id); if(!e) return;
+  var sel = (e.viewers||[]).reduce(function(m,p){ m[String(p)]=1; return m; }, {});
+  var rows = PARTICIPANTS.map(function(p){ return '<label class="kh-row" data-n="'+esc(String(p.name||'').toLowerCase())+'" style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer;"><input type="checkbox" class="vw-chk" value="'+esc(String(p.id))+'" '+(sel[String(p.id)]?'checked':'')+'><span>'+esc(p.name)+'</span></label>'; }).join('');
+  overlay('bk-fm', '<div class="bk-fcard"><button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-ft">👁️ مين يشوف أسماء الحاجزين والانتظار؟</div><div class="bk-fs">'+esc(e.title)+' — اللي تختارهم هيقدروا يدوسوا على عدد المحجوز ويشوفوا الأسماء</div>'
+    + '<input id="vw-q" class="field" placeholder="🔍 دوّر على اسم" style="margin:10px 0 8px;">'
+    + '<div style="display:flex;gap:8px;margin-bottom:6px;"><button type="button" class="bk-btn sm ghost" data-bk="vwpick" data-v="1">تحديد الكل</button><button type="button" class="bk-btn sm ghost" data-bk="vwpick" data-v="0">مسح التحديد</button></div>'
+    + '<div style="max-height:45vh;overflow:auto;">'+rows+'</div>'
+    + '<div class="bk-btns" style="margin-top:12px"><button type="button" class="bk-btn" data-bk="vwsave" data-id="'+esc(id)+'">💾 حفظ</button></div></div>');
+  var q = document.getElementById('vw-q'), box = q ? q.closest('.bk-ov') : null;
+  if(q && box) q.addEventListener('input', function(){ var t = q.value.trim().toLowerCase(); box.querySelectorAll('.kh-row').forEach(function(r){ r.style.display = (!t || r.dataset.n.indexOf(t)>=0) ? 'flex' : 'none'; }); });
+}
+function openRosterView(id){
+  var e = evt(id); if(!e || !canSeeRoster(e)) return;
+  var ks = Object.keys(e.res||{}).sort(function(a,b){ return (R(e,a).ts||0)-(R(e,b).ts||0); }), n = 0;
+  var li = function(t, sub){ return '<div style="padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.08)">'+t+(sub?'<small style="display:block;opacity:.7">'+sub+'</small>':'')+'</div>'; };
+  var booked = ks.map(function(k){ var r = R(e,k), g = gOf(r); n += 1 + g.length; return li((ks.indexOf(k)+1)+'. '+esc(r.name||pname(k)), g.length ? '+ '+esc(g.join('، ')) : ''); }).join('');
+  var wl = Object.keys(e.wait||{}).sort(function(a,b){ return e.wait[a]-e.wait[b]; });
+  var waiting = wl.map(function(k, i){ var w = (e.wi||{})[k]||{}, g = gOf(w); return li((i+1)+'. '+esc(w.name||pname(k)), (w.rbg ? 'مرافق '+esc(pname(w.owner)) : '')+(g.length ? (w.rbg?' — ':'')+'+ '+esc(g.join('، ')) : '')); }).join('');
+  overlay('bk-fm', '<div class="bk-fcard"><button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-ft">🚌 «'+esc(e.title)+'»</div>'
+    + '<div class="bk-ft" style="font-size:14px;margin-top:10px">✅ الحاجزين ('+fmtNum(ks.length)+' — '+fmtNum(n)+' مقعد)</div><div style="max-height:35vh;overflow:auto">'+(booked || '<div class="fx-hint">مفيش حاجزين.</div>')+'</div>'
+    + '<div class="bk-ft" style="font-size:14px;margin-top:12px">'+(isRB(e)?'🚌 الأتوبيس الاحتياطي':'⏳ الانتظار')+' ('+fmtNum(wl.length)+')</div><div style="max-height:30vh;overflow:auto">'+(waiting || '<div class="fx-hint">مفيش حد في الانتظار.</div>')+'</div></div>');
 }
 function khAudience(id){
   var e = evt(id); if(!e) return;
