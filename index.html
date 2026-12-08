@@ -49697,6 +49697,7 @@ document.addEventListener('click', function(ev){
   else if(a==='vwpick'){ var vo = el.closest('.bk-ov'); if(vo) vo.querySelectorAll('.vw-chk').forEach(function(c){ if(c.closest('label').style.display!=='none') c.checked = el.dataset.v==='1'; }); }
   else if(a==='vwsave'){ var vo2 = el.closest('.bk-ov'); if(vo2){ var vids = Array.prototype.map.call(vo2.querySelectorAll('.vw-chk:checked'), function(c){ return c.value; }); mut(id, function(x){ if(vids.length) x.viewers = vids; else delete x.viewers; }).then(function(){ vo2.remove(); showToast(vids.length ? 'اتفعّلت رؤية الأسماء لـ '+vids.length+' مشارك 👁️' : 'اتلغت رؤية الأسماء'); return refresh(); }); } }
   else if(a==='rosterview') openRosterView(id);
+  else if(a==='rvtab'){ var rvo = el.closest('.bk-ov'); if(rvo){ var wv = el.dataset.v==='wait'; rvo.querySelector('#rv-main').style.display = wv?'none':'flex'; rvo.querySelector('#rv-wait').style.display = wv?'flex':'none'; rvo.querySelectorAll('.rv-tab').forEach(function(t){ var on = t.dataset.v===el.dataset.v; t.classList.toggle('bk-pri', on); t.classList.toggle('ghost', !on); }); } }
   else if(a==='adall'){ var cl = el.closest('.bk-ov'); if(cl) khAudSync(cl); }
   else if(a==='adpick'){ var cl2 = el.closest('.bk-ov'); if(cl2){ cl2.querySelectorAll('.kh-chk').forEach(function(c){ if(c.closest('label').style.display!=='none') c.checked = el.dataset.v==='1'; }); khAudSync(cl2); } }
   else if(a==='adsave') khAudSave(id, el.closest('.bk-ov'));
@@ -49997,14 +49998,30 @@ function openViewers(id){
 }
 function openRosterView(id){
   var e = evt(id); if(!e || !canSeeRoster(e)) return;
-  var ks = Object.keys(e.res||{}).sort(function(a,b){ return (R(e,a).ts||0)-(R(e,b).ts||0); }), n = 0;
-  var li = function(t, sub){ return '<div style="padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.08)">'+t+(sub?'<small style="display:block;opacity:.7">'+sub+'</small>':'')+'</div>'; };
-  var booked = ks.map(function(k){ var r = R(e,k), g = gOf(r); n += 1 + g.length; return li((ks.indexOf(k)+1)+'. '+esc(r.name||pname(k)), g.length ? '+ '+esc(g.join('، ')) : ''); }).join('');
+  var ks = Object.keys(e.res||{}).sort(function(a,b){ return (+(R(e,a)||{}).ts||0)-(+(R(e,b)||{}).ts||0); }), ix = 0;
+  var pill = function(t){ return '<span class="bk-r-p">'+t+'</span>'; };
+  var rowH = function(num, avh, name, ph, sub, pl){ return '<div class="bk-r ok" style="cursor:default"><span class="bk-r-n">'+num+'</span>'+avh+'<div class="bk-r-m"><b>'+esc(name)+'</b>'+(ph ? '<small><span dir="ltr">'+esc(ph)+'</span></small>' : '')+(sub ? '<small>'+sub+'</small>' : '')+'</div>'+pl+'</div>'; };
+  var mainRows = ks.map(function(pid){
+    var r = R(e,pid)||{}, nm = String(r.name||pname(pid)||'').trim(), ph = String(r.phone||khAccPhone(pid)||''), g = gOf(r);
+    var h = rowH(++ix, person(pid) ? av(person(pid)) : '<div class="fx-av bk-r-gav">'+bkInit(nm)+'</div>', nm, ph, '', pill('🎟️ محجوز'));
+    g.forEach(function(gn){ h += rowH(++ix, '<div class="fx-av bk-r-gav">'+bkInit(gn)+'</div>', gn, '', '👥 مرافق لـ '+esc(nm), pill('🎟️ محجوز')); });
+    return h;
+  }).join('');
+  var nMain = ix, wix = 0;
   var wl = Object.keys(e.wait||{}).sort(function(a,b){ return e.wait[a]-e.wait[b]; });
-  var waiting = wl.map(function(k, i){ var w = (e.wi||{})[k]||{}, g = gOf(w); return li((i+1)+'. '+esc(w.name||pname(k)), (w.rbg ? 'مرافق '+esc(pname(w.owner)) : '')+(g.length ? (w.rbg?' — ':'')+'+ '+esc(g.join('، ')) : '')); }).join('');
-  overlay('bk-fm', '<div class="bk-fcard"><button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div class="bk-ft">🚌 «'+esc(e.title)+'»</div>'
-    + '<div class="bk-ft" style="font-size:14px;margin-top:10px">✅ الحاجزين ('+fmtNum(ks.length)+' — '+fmtNum(n)+' مقعد)</div><div style="max-height:35vh;overflow:auto">'+(booked || '<div class="fx-hint">مفيش حاجزين.</div>')+'</div>'
-    + '<div class="bk-ft" style="font-size:14px;margin-top:12px">'+(isRB(e)?'🚌 الأتوبيس الاحتياطي':'⏳ الانتظار')+' ('+fmtNum(wl.length)+')</div><div style="max-height:30vh;overflow:auto">'+(waiting || '<div class="fx-hint">مفيش حد في الانتظار.</div>')+'</div></div>');
+  var wRows = wl.map(function(k){
+    var w = (e.wi||{})[k]||{}, nm = w.name || pname(k), ph = w.phone || (person(k) ? khAccPhone(k) : ''), g = gOf(w);
+    var sub = (w.rbg ? '👥 مرافق لـ '+esc(pname(w.owner)) : '') + (g.length ? (w.rbg?' · ':'')+'👥 +'+g.length+': '+esc(g.join('، ')) : '');
+    return rowH(++wix, person(k) ? av(person(k)) : '<div class="fx-av bk-r-gav">'+bkInit(nm)+'</div>', nm, ph, sub, pill(isRB(e)?'🚌 احتياطي':'⏳ انتظار'));
+  }).join('');
+  var nWait = wl.length;
+  var ov = overlay('bk-fm bk-rv', '<button type="button" class="bk-ov-x" data-bk="ovclose">✕</button>'
+    + '<div style="width:min(96vw,560px);margin:0 auto">'
+    + '<div class="bk-ft" style="text-align:center;margin-bottom:10px">🚌 «'+esc(e.title)+'»</div>'
+    + '<div style="display:flex;gap:8px;margin-bottom:12px"><button type="button" class="bk-btn bk-pri rv-tab" data-bk="rvtab" data-v="main" style="flex:1">🚌 أتوبيس أساسي ('+fmtNum(nMain)+')</button><button type="button" class="bk-btn ghost rv-tab" data-bk="rvtab" data-v="wait" style="flex:1">'+(isRB(e)?'🚌 الاحتياطي':'⏳ الانتظار')+' ('+fmtNum(nWait)+')</button></div>'
+    + '<div id="rv-main" style="display:flex;flex-direction:column;gap:8px">'+(mainRows || '<div class="fx-hint">مفيش حاجزين.</div>')+'</div>'
+    + '<div id="rv-wait" style="display:none;flex-direction:column;gap:8px">'+(wRows || '<div class="fx-hint">مفيش حد هنا.</div>')+'</div></div>');
+  ov.style.justifyContent = 'flex-start'; ov.style.overflowY = 'auto'; ov.style.padding = '60px 14px 30px'; ov.style.alignItems = 'stretch';
 }
 function khAudience(id){
   var e = evt(id); if(!e) return;
