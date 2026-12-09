@@ -15187,7 +15187,7 @@ function suStepBody(step){
   const head = (ic,t,sub)=>`<div class="su-head"><div class="ic">${suIco(ic)}</div><div class="tx"><b>${t}</b><small>${sub}</small></div><span class="pill">${step} / ${SU_STEPS.length}</span></div>${suMeter()}`;
   if(step===1){
     return `
-      ${head('🧑','البيانات الشخصية','الاسم والصورة وغيرهم اختياري — المهم رقم هاتفك')}
+      ${head('🧑','البيانات الشخصية','كل الخانات إجبارية ماعدا الصورة')}
       ${suVerseHtml()}
       ${suPerksHtml()}
       <div class="su-f" data-f="photo">
@@ -15206,9 +15206,9 @@ function suStepBody(step){
   if(step===2){
     const yearOpts = SU_YEARS.map((y,i)=>`<option value="${i+1}" ${String(SU.year)===String(i+1)?'selected':''}>${y}</option>`).join('');
     return `
-      ${head('🎓','الدراسة والكنيسة','كل الخانات هنا اختيارية — تقدر تتخطاها')}
+      ${head('🎓','الدراسة والكنيسة','كل الخانات هنا إجبارية')}
       <div class="su-f" data-f="stage">
-        <label class="su-label">المرحلة <small style="font-weight:700;opacity:.65;">(اختياري)</small></label>
+        <label class="su-label">المرحلة</label>
         <div class="su-stage">
           <button type="button" data-action="su-stage" data-v="student" class="${SU.stage==='student'?'on':''}"><span class="e">${suIco('🎓')}</span><b>طالب جامعي</b><small>لسه في الجامعة</small></button>
           <button type="button" data-action="su-stage" data-v="grad" class="${SU.stage==='grad'?'on':''}"><span class="e">${suIco('👔')}</span><b>خريج</b><small>اتخرجت</small></button>
@@ -15227,7 +15227,7 @@ function suStepBody(step){
     ${head('🔐','حسابك','هتدخل بيه برقم موبايلك وكلمة المرور')}
     <div class="su-review"><div class="av" style="${SU.photo?`background-image:url('${SU.photo}')`:''}"></div><div><b>${escapeHtml(String(SU.name||'').trim() || 'مخدوم جديد')}</b><small>${[SU.stage==='student'?('طالب جامعي'+(SU.year?' — '+SU_YEARS[(+SU.year)-1]:'')):(SU.stage==='grad'?'خريج':''), `<span dir="ltr">${escapeHtml(normalizePhone(SU.phone))}</span>`].filter(Boolean).join(' • ')}</small></div></div>
     ${suField('pass', suInput('signup-pass','🔑','كلمة المرور','password','autocomplete="new-password" dir="ltr"') + `<div class="hint" style="margin:6px 6px 0;text-align:start;">اكتب أي كلمة مرور تعجبك — حروف أو أرقام أو رموز (٤ خانات على الأقل)</div>`, E)}
-    ${suField('pass2', suInput('signup-pass2','🔁','تأكيد كلمة المرور (اختياري)','password','autocomplete="new-password" dir="ltr"'), E)}`;
+    ${suField('pass2', suInput('signup-pass2','🔁','تأكيد كلمة المرور','password','autocomplete="new-password" dir="ltr"'), E)}`;
 }
 /* ===== الولد اللي بيجيب فورم إنشاء الحساب (أنيميشن الدخول) ===== */
 const SU_BOY_SVG = `<svg viewBox="0 0 100 160" aria-hidden="true"><ellipse cx="50" cy="156" rx="28" ry="4.5" fill="rgba(0,0,0,.22)"/><g class="sb-body">
@@ -15305,7 +15305,7 @@ function renderSignup(){
         <h1 class="su-title">إنشاء حساب مخدوم</h1>
         <div class="su-quote">« لأنك مميز عند ربنا »</div>
         <div class="su-steps"><div class="bar" style="width:calc(66.66% * ${pct}); --from:calc(66.66% * ${prevPct});"></div>${steps}</div>
-        <div class="su-cheer">${['خطوة صغيرة وتبقى معانا 💛','نص الطريق خلص 🔥 وكل الخانات هنا اختيارية','آخر خطوة وتاخد هديتك: +'+suAr(SU_WELCOME_POINTS)+' نقطة 🎁'][step-1]||''}</div>
+        <div class="su-cheer">${['خطوة صغيرة وتبقى معانا 💛','نص الطريق خلص 🔥 كمّل الخانات','آخر خطوة وتاخد هديتك: +'+suAr(SU_WELCOME_POINTS)+' نقطة 🎁'][step-1]||''}</div>
       </div>
       <div class="su-wrap${boyIntro?' su-intro':''}">
         <div class="su-card${boyIntro?' su-hold':''}" id="su-card">
@@ -15513,15 +15513,24 @@ function suCelebrate(name, photo, gift){
   try{ window.suSound && suSound('success'); }catch(e){}
 }
 function suErrors(step){
-  /* كل الخانات اختيارية. بس رقم الهاتف وكلمة المرور لازم عشان هما اللي بيدخّلوه الحساب */
+  /* كل الخانات إجبارية ماعدا الصورة */
   const e = {};
   const phone = normalizePhone(SU.phone);
   if(step===1||step===0){
+    if(String(SU.name||'').replace(/\s+/g,' ').trim().length < 2) e.name = 'اكتب اسمك';
     if(phone.length < 10 || phone.length > 15) e.phone = 'اكتب رقم الهاتف صح — هتدخل بيه حسابك';
+    if(!String(SU.birth||'').trim()) e.birth = 'اختار تاريخ ميلادك';
+  }
+  if(step===2||step===0){
+    if(!SU.stage) e.stage = 'اختار المرحلة';
+    else if(SU.stage==='student' && !SU.year) e.year = 'اختار الفرقة';
+    if(String(SU.confessor||'').trim().length < 2) e.confessor = 'اكتب اسم أب الاعتراف';
+    if(String(SU.address||'').trim().length < 2) e.address = 'اكتب عنوانك';
   }
   if(step===3||step===0){
     if((SU.pass||'').length < SU_PASS_MIN) e.pass = 'كلمة المرور لازم تكون '+SU_PASS_MIN+' خانات على الأقل';
-    else if((SU.pass2||'') && (SU.pass||'') !== (SU.pass2||'')) e.pass2 = 'كلمتا المرور مش متطابقتين';
+    if(!(SU.pass2||'')) e.pass2 = 'أكّد كلمة المرور';
+    else if((SU.pass||'') !== (SU.pass2||'')) e.pass2 = 'كلمتا المرور مش متطابقتين';
   }
   return e;
 }
@@ -34360,7 +34369,7 @@ function renderAdminHub(){
   const pendingCC = (CUSTOM_CARD_REQUESTS||[]).filter(r=>r.status==='pending').length;
   const pendingPW = window.pwResetPending ? window.pwResetPending() : 0;
   const pendingPQ = window.ptsReqPending ? window.ptsReqPending() : 0;
-  const badgeOf = tab => tab==='mymeeting' ? (window.myMeetingPending?window.myMeetingPending():0) : tab==='askfather' ? (window.askFatherPending?window.askFatherPending():0) : tab==='questions' ? pendingQ : tab==='reports' ? pendingR : tab==='trash' ? TRASH.length : tab==='cardshop' ? pendingCC : tab==='pwreset' ? pendingPW : tab==='ptsreq' ? pendingPQ : 0;
+  const badgeOf = tab => tab==='mymeeting' ? (window.myMeetingPending?window.myMeetingPending():0) : tab==='askfather' ? (window.askFatherPending?window.askFatherPending():0) : tab==='questions' ? pendingQ : tab==='reports' ? pendingR : tab==='trash' ? TRASH.length : tab==='cardshop' ? pendingCC : tab==='pwreset' ? pendingPW : tab==='signreq' ? (window.signReqPending?window.signReqPending():0) : tab==='ptsreq' ? pendingPQ : 0;
   const tile = it=>{
     const b = badgeOf(it.tab);
     return `<button type="button" class="admin-hub-tile adm3-tile" data-action="admin-hub-tile" data-tab="${it.tab}" data-search="${escapeHtml((it.label+' '+(it.desc||'')+' '+(it.short||'')).toLowerCase())}">
@@ -34386,6 +34395,7 @@ function renderAdminHub(){
     {tab:'reports',  icon:'🛠️', lab:'بلاغات مفتوحة',     n:pendingR},
     {tab:'ptsreq',   icon:'✦', lab:'طلبات نقاط',        n:pendingPQ},
     {tab:'cardshop', icon:'💳', lab:'طلبات كروت مخصصة', n:pendingCC},
+    {tab:'signreq',  icon:'🆕', lab:'طلبات إنشاء حساب', n:(window.signReqPending?window.signReqPending():0)},
     {tab:'pwreset',  icon:'🔐', lab:'طلبات نسيان الباسورد', n:pendingPW}
   ].filter(a=>a.n>0);
   const attnHtml = attn.length ? `<section class="adm-attn">
@@ -34446,6 +34456,7 @@ function adminPendingBadge(tab){
   if(tab==='reports') return REPORTS.filter(r=>!r.resolved).length;
   if(tab==='cardshop') return (CUSTOM_CARD_REQUESTS||[]).filter(r=>r.status==='pending').length;
   if(tab==='pwreset') return window.pwResetPending ? window.pwResetPending() : 0;
+  if(tab==='signreq') return window.signReqPending ? window.signReqPending() : 0;
   if(tab==='ptsreq') return window.ptsReqPending ? window.ptsReqPending() : 0;
   return 0;
 }
@@ -42372,6 +42383,7 @@ async function doLogin(){
     if(!acc){ try{ await glvSyncParticipants(true); }catch(e){} acc = CUSTOM_PARTICIPANTS.find(x=>x.ph===ph); } /* ممكن يكون سجّل من جهاز تاني بعد ما الصفحة اتحمّلت */
     if(!acc){ showToast('الرقم ده مش مسجّل — أنشئ حسابك الأول', true); return; }
     if(acc.pw !== pw){ showToast('الباسورد غلط', true); return; }
+    if(acc.apr==='pending'){ try{ await glvSyncParticipants(true); }catch(e){} acc = CUSTOM_PARTICIPANTS.find(x=>x.ph===ph) || acc; if(acc.apr==='pending'){ suPendingScreen(acc.id, acc.name, acc.phone||phone, null); return; } }
     doLoginWithCode(acc.id);
   } finally { state._loggingIn = false; }
 }
@@ -42384,6 +42396,7 @@ function doLoginWithCode(code, opts){
     .catch(()=>{ state._gating = false; doLoginWithCodeNow(code); });
 }
 function doLoginWithCodeNow(code){
+  { const cpg = CUSTOM_PARTICIPANTS.find(x=>String(x.id)===String(code).trim().toUpperCase()); if(cpg && cpg.apr==='pending'){ suPendingScreen(cpg.id, cpg.name, cpg.phone||'', null); return; } }
   const p = PARTICIPANTS.find(x=>x.id===code.trim().toUpperCase());
   if(!p && !__loginDataReady){ loginWaitAndRetry(()=>doLoginWithCodeNow(code)); return; }
   if(!p && !window.__glvCodeRetry){
@@ -42437,32 +42450,18 @@ async function doSignup(){
       for(let k=0;k<300;k++){ const c = String(10000 + Math.floor(Math.random()*90000)); if(!used.has(c)){ id = c; break; } }
       if(!id) return undefined;
       newId = id;
-      rec = {id, name, ph, pw, phone, birth, stage:SU.stage||'', year: (SU.stage==='student' && SU.year) ? String(SU.year) : '', confessor, address, selfReg:true, createdAt:Date.now(), joinDate:new Date().toISOString().slice(0,10)};
+      rec = {id, name, ph, pw, phone, birth, stage:SU.stage||'', year: (SU.stage==='student' && SU.year) ? String(SU.year) : '', confessor, address, selfReg:true, apr:'pending', createdAt:Date.now(), joinDate:new Date().toISOString().slice(0,10)};
       arr.push(rec);
       return JSON.stringify(arr);
     }, true);
     if(dup){ reset(); showToast('الرقم ده مسجّل قبل كده — ادخل بيه من شاشة الدخول', true); return; }
     if(!res || !newId || !rec) throw new Error('save failed');
     CUSTOM_PARTICIPANTS.push(rec);
-    const pObj = {id:newId, name, photo:SU.photo};
-    if(!PARTICIPANTS.some(x=>x.id===newId)) PARTICIPANTS.push(pObj);
-    if(SU.photo){ const photoOk = await savePhotoIndividually(newId, SU.photo); if(!photoOk) showToast('اتعمل الحساب بس الصورة معرفتش تتحفظ — ضيفها بعدين', true); }
-    const celebName = name, celebPhoto = SU.photo;
-    /* هدية الانضمام: نقاط بونص بتتضاف بشكل ذرّي على نفس مخزن البونص */
-    let gift = 0;
-    try{
-      const gr = await window.storage.update('glavera-bonus', (cur)=>{
-        let o = {}; try{ o = cur ? JSON.parse(cur) : {}; }catch(e){ o = {}; }
-        if(!o || typeof o!=='object' || Array.isArray(o)) o = {};
-        o[newId] = (o[newId]||0) + SU_WELCOME_POINTS;
-        return JSON.stringify(o);
-      }, true);
-      if(gr){ BONUS[newId] = (BONUS[newId]||0) + SU_WELCOME_POINTS; gift = SU_WELCOME_POINTS; if(__loginDataReady) pushNotification(newId, '🎁 هدية الانضمام: +'+SU_WELCOME_POINTS+' نقطة في رصيدك', '🎁'); }
-    }catch(e){}
+    if(SU.photo){ const photoOk = await savePhotoIndividually(newId, SU.photo); if(!photoOk) showToast('اتعمل الطلب بس الصورة معرفتش تتحفظ — ضيفها بعدين', true); }
+    const pendPhoto = SU.photo;
     SU = {stage:'', year:'', step:1};
     state._signingUp = false;
-    doLoginWithCode(newId, {skipGate:true});
-    suCelebrate(celebName, celebPhoto, gift);
+    suPendingScreen(newId, name, phone, pendPhoto);
   }catch(e){
     reset();
     showToast('معرفناش ننشئ الحساب، اتأكد من النت وجرّب تاني'+(/permission/i.test(_fbLastError||'') ? ' (قاعدة البيانات رافضة الكتابة — راجع Firebase Rules)' : ''), true);
@@ -42662,6 +42661,7 @@ async function refreshAllData(){
   await preloadCardThemeImages(CUSTOM_CARD_THEMES);
   try{ await loadMeetingStructureData(); }catch(e){}
   CUSTOM_PARTICIPANTS.forEach(cp=>{
+    if(cp.apr==='pending') return;
     if(!PARTICIPANTS.some(p=>p.id===cp.id)) PARTICIPANTS.push({id:cp.id, name:cp.name});
   });
 
@@ -43706,6 +43706,7 @@ async function glvSyncParticipants(force){
     fresh.forEach(cp=>{
       const ov = (typeof PARTICIPANT_OVERRIDES==='object' && PARTICIPANT_OVERRIDES) ? PARTICIPANT_OVERRIDES[cp.id] : null;
       if(ov && ov.deleted) return;
+      if(cp.apr==='pending') return;
       if(!PARTICIPANTS.some(p=>String(p.id)===String(cp.id))){ const o = {id:cp.id, name:(ov && ov.name) || cp.name}; PARTICIPANTS.push(o); newOnes.push(o); added++; }
     });
     for(const o of newOnes){ try{ const r = await window.storage.get('glavera-photo-'+o.id, true); if(r && r.value) o.photo = r.value; }catch(e){} }
@@ -43733,7 +43734,7 @@ async function preloadLoginData(){
   try{
     const cp = await loadCustomParticipants();
     if(!CUSTOM_PARTICIPANTS.length) CUSTOM_PARTICIPANTS = cp || [];
-    (cp||[]).forEach(c=>{ if(!PARTICIPANTS.some(x=>x.id===c.id)) PARTICIPANTS.push({id:c.id, name:c.name}); });
+    (cp||[]).forEach(c=>{ if(c.apr==='pending') return; if(!PARTICIPANTS.some(x=>x.id===c.id)) PARTICIPANTS.push({id:c.id, name:c.name}); });
   }catch(e){ console.error('preloadLoginData failed', e); }
   try{ await __pinP; }catch(e){}
 }
@@ -58697,6 +58698,171 @@ window.openMatchsticksGame=open;
 })();
 </script>
 
+<script id="avatar-zoom-module">
+(function(){
+'use strict';
+if(window.__avZoom) return; window.__avZoom = 1;
+function isAv(el){
+  if(!el || !el.classList) return false;
+  for(var i=0;i<el.classList.length;i++){ var c = el.classList[i]; if(c==='av' || /-av$/.test(c) || /avatar/i.test(c) || /(^|-)gav$/.test(c)) return true; }
+  return false;
+}
+function photoOf(el){
+  var bg = (el.style && el.style.backgroundImage) || '';
+  var m = /url\(["']?(.+?)["']?\)$/.exec(bg); if(!m) return '';
+  var u = m[1]; return /^(data:image|https?:|blob:)/.test(u) ? u : '';
+}
+function close(){ var o = document.getElementById('av-zoom'); if(o) o.remove(); document.removeEventListener('keydown', onKey); }
+function onKey(e){ if(e.key==='Escape') close(); }
+function open(src){
+  close();
+  var o = document.createElement('div'); o.id = 'av-zoom';
+  o.style.cssText = 'position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:rgba(5,4,15,.95);padding:16px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);';
+  o.innerHTML = '<button type="button" aria-label="إغلاق" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font-size:18px;cursor:pointer">✕</button><img alt="" style="max-width:100%;max-height:88vh;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6);object-fit:contain">';
+  o.querySelector('img').src = src;
+  o.addEventListener('click', close);
+  document.body.appendChild(o);
+  document.addEventListener('keydown', onKey);
+}
+document.addEventListener('click', function(e){
+  try{
+    if(!state || !state.adminUnlocked) return;
+    var t = e.target, el = null;
+    while(t && t!==document.body){ if(isAv(t) && photoOf(t)){ el = t; break; } t = t.parentNode; }
+    if(!el) return;
+    e.preventDefault(); e.stopPropagation(); if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+    open(photoOf(el));
+  }catch(x){}
+}, true);
+})();
+</script>
+
+<script id="signreq-module">
+(function(){
+'use strict';
+if(window.__signReq) return; window.__signReq = 1;
+var esc = function(s){ return escapeHtml(String(s==null?'':s)); };
+var toast = function(m, err){ try{ showToast(m, !!err); }catch(e){} };
+window.signReqPending = function(){ try{ return CUSTOM_PARTICIPANTS.filter(function(x){ return x.apr==='pending'; }).length; }catch(e){ return 0; } };
+
+/* ---------- شاشة الانتظار عند المخدوم ---------- */
+var pollT = null;
+function closePend(){ var o = document.getElementById('sgr-pend'); if(o) o.remove(); if(pollT){ clearInterval(pollT); pollT = null; } }
+window.suPendingScreen = function(id, name, phone, photo){
+  closePend();
+  var o = document.createElement('div'); o.id = 'sgr-pend'; o.setAttribute('dir','rtl');
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(120% 70% at 50% 0%,#2b2678 0%,#15123f 52%,#0a0925 100%);color:#fff;text-align:center;font-family:inherit;';
+  var render = function(st){
+    var body = st==='rejected'
+      ? '<div style="font-size:64px">😔</div><h2 style="margin:10px 0 6px">طلبك اتّرفض</h2><p style="opacity:.85;line-height:1.9">المنظم ما وافقش على إنشاء الحساب. لو شايف إن في خطأ كلّم المنظم، أو جرّب تسجّل من جديد ببياناتك الصحيحة.</p><button type="button" class="btn btn-primary" data-sgr="back" style="margin-top:14px;width:100%">رجوع</button>'
+      : '<div style="font-size:64px">⏳</div><h2 style="margin:10px 0 6px">طلبك وصل للمنظم</h2><p style="opacity:.9;line-height:1.9">أهلًا '+esc(String(name||'').split(' ')[0])+'، حسابك اتعمل وبيستنى موافقة المنظم.<br>أول ما يوافق هتدخل <b>تلقائي</b> من غير ما تعمل حاجة — سيب الشاشة دي مفتوحة.</p><div style="margin:14px 0;opacity:.7;font-size:13px" id="sgr-st">بنتابع الحالة...</div><button type="button" class="btn btn-outline" data-sgr="check" style="width:100%">🔄 تحديث الحالة</button><button type="button" class="btn btn-outline" data-sgr="back" style="width:100%;margin-top:8px">رجوع لشاشة الدخول</button>';
+    o.innerHTML = '<div style="max-width:380px;width:100%">'+body+'</div>';
+  };
+  render('wait');
+  document.body.appendChild(o);
+  var busy = false;
+  var check = async function(manual){
+    if(busy) return; busy = true;
+    try{
+      var arr = await loadCustomParticipants();
+      if(!Array.isArray(arr) || !arr.length) return;
+      var rec = arr.find(function(x){ return String(x.id)===String(id); });
+      if(!rec){ if(pollT){ clearInterval(pollT); pollT = null; } render('rejected'); return; }
+      if(rec.apr==='pending'){ if(manual){ var st = document.getElementById('sgr-st'); if(st) st.textContent = 'لسه مستني موافقة المنظم — '+new Date().toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}); } return; }
+      /* اتوافق */
+      closePend();
+      try{ await glvSyncParticipants(true); }catch(e){}
+      if(!PARTICIPANTS.some(function(x){ return String(x.id)===String(id); })) PARTICIPANTS.push({id:String(id), name:rec.name, photo:photo||undefined});
+      doLoginWithCode(String(id), {skipGate:true});
+      try{ suCelebrate(rec.name, photo, (typeof SU_WELCOME_POINTS!=='undefined' ? SU_WELCOME_POINTS : 0)); }catch(e){}
+    }catch(e){} finally{ busy = false; }
+  };
+  o.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-sgr]'); if(!b) return;
+    if(b.dataset.sgr==='check') check(true);
+    else if(b.dataset.sgr==='back'){ closePend(); state.view = 'login'; try{ render(); }catch(x){} }
+  });
+  pollT = setInterval(function(){ if(!document.hidden) check(false); }, 4000);
+  setTimeout(function(){ check(false); }, 1200);
+};
+
+/* ---------- الأدمن ---------- */
+async function setApr(pid, ok){
+  var done = false, rec = null;
+  var res = await window.storage.update(PARTICIPANTS_KEY, function(cur){
+    var arr = []; try{ arr = cur ? JSON.parse(cur) : []; }catch(e){ arr = []; }
+    if(!Array.isArray(arr)) arr = [];
+    var i = arr.findIndex(function(x){ return String(x.id)===String(pid); });
+    if(i>=0){ rec = arr[i]; done = true; if(ok){ delete arr[i].apr; arr[i].aprAt = Date.now(); } else arr.splice(i,1); }
+    return JSON.stringify(arr);
+  }, true);
+  if(!res || !done){ toast('معرفتش أحفظ، اتأكد من النت وجرّب تاني', true); return; }
+  if(ok){
+    var cp = CUSTOM_PARTICIPANTS.find(function(x){ return String(x.id)===String(pid); }); if(cp){ delete cp.apr; cp.aprAt = Date.now(); }
+    if(!PARTICIPANTS.some(function(x){ return String(x.id)===String(pid); })){ var o = {id:String(pid), name:(rec&&rec.name)||''}; try{ var r = await window.storage.get('glavera-photo-'+pid, true); if(r && r.value) o.photo = r.value; }catch(e){} PARTICIPANTS.push(o); }
+    try{
+      var pts = (typeof SU_WELCOME_POINTS!=='undefined' ? SU_WELCOME_POINTS : 0);
+      if(pts){ var gr = await window.storage.update('glavera-bonus', function(cur){ var b = {}; try{ b = cur ? JSON.parse(cur) : {}; }catch(e){ b = {}; } if(!b || typeof b!=='object' || Array.isArray(b)) b = {}; b[pid] = (b[pid]||0) + pts; return JSON.stringify(b); }, true); if(gr){ BONUS[pid] = (BONUS[pid]||0) + pts; try{ pushNotification(pid, '🎁 هدية الانضمام: +'+pts+' نقطة في رصيدك', '🎁'); }catch(e){} } }
+    }catch(e){}
+    toast('✅ اتوافق على الحساب — هيدخل تلقائي');
+  } else {
+    CUSTOM_PARTICIPANTS = CUSTOM_PARTICIPANTS.filter(function(x){ return String(x.id)!==String(pid); });
+    toast('❌ اتّرفض الطلب واتحذف');
+  }
+  try{ render(); }catch(e){}
+}
+function card(r){
+  var meta = [];
+  if(r.phone) meta.push('📞 <span dir="ltr">'+esc(r.phone)+'</span>');
+  if(r.birth) meta.push('🎂 '+esc(r.birth));
+  if(r.stage) meta.push('🎓 '+esc(r.stage==='student'?('طالب'+(r.year?' — '+r.year:'')):r.stage));
+  if(r.confessor) meta.push('⛪ '+esc(r.confessor));
+  if(r.address) meta.push('📍 '+esc(r.address));
+  var when = r.createdAt ? new Date(r.createdAt).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}) : '';
+  return '<div class="card" style="margin-bottom:10px"><div style="font-weight:800;font-size:16px;margin-bottom:6px">🆕 '+esc(r.name)+'</div>'
+    + '<div style="font-size:12.5px;line-height:2;opacity:.9">'+meta.join('<br>')+'</div>'
+    + (when ? '<div class="hint" style="margin-top:6px">⏱️ '+esc(when)+'</div>' : '')
+    + '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn btn-primary" data-sgr="ok" data-id="'+esc(r.id)+'" style="flex:1">✅ موافقة</button><button type="button" class="btn btn-outline" data-sgr="no" data-id="'+esc(r.id)+'" style="flex:1">❌ رفض</button></div></div>';
+}
+window.FXADMIN = window.FXADMIN || {};
+window.FXADMIN.signreq = function(){
+  try{ glvSyncParticipants(true); }catch(e){}
+  var L = CUSTOM_PARTICIPANTS.filter(function(x){ return x.apr==='pending'; }).sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+  var kp = adminKpis([{num:L.length, lab:'مستنية موافقتك', cls:L.length?'is-alert':''}]);
+  var hint = '<div class="card" style="font-size:12.5px;line-height:1.8;margin-bottom:10px;">🆕 أي حد يعمل «أنشئ حسابك» بيظهر هنا. <b>الموافقة</b> بتدخّله تلقائي وبتديله هدية الانضمام، و<b>الرفض</b> بيمسح الطلب.</div>';
+  if(!L.length) return kp + hint + adminEmptyState('🆕','مفيش طلبات جديدة','لما حد يعمل حساب جديد هيظهر طلبه هنا وهيوصلك تنبيه');
+  return kp + hint + L.map(card).join('');
+};
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('[data-sgr="ok"],[data-sgr="no"]'); if(!b || !state.adminUnlocked) return;
+  var id = b.dataset.id, cp = CUSTOM_PARTICIPANTS.find(function(x){ return String(x.id)===String(id); }), nm = cp ? cp.name : '';
+  if(b.dataset.sgr==='ok') showConfirmDialog('توافق على حساب '+nm+'؟', function(){ setApr(id, true); }, {icon:'✅', confirmLabel:'موافقة', sub:'هيدخل التطبيق تلقائي ويتضاف له هدية الانضمام.'});
+  else showConfirmDialog('ترفض طلب '+nm+'؟', function(){ setApr(id, false); }, {icon:'❌', confirmLabel:'رفض', sub:'هيتمسح الطلب، ويقدر يسجّل من جديد.'});
+});
+/* تنبيه الأدمن لما يوصل طلب جديد */
+var seen = null;
+setInterval(async function(){
+  try{
+    if(!state || !state.adminUnlocked || document.hidden || navigator.onLine===false) return;
+    var arr = await loadCustomParticipants(); if(!Array.isArray(arr)) return;
+    var pend = arr.filter(function(x){ return x.apr==='pending'; }), ids = pend.map(function(x){ return String(x.id); });
+    if(seen===null){ seen = ids; return; }
+    var fresh = pend.filter(function(x){ return seen.indexOf(String(x.id))<0; });
+    seen = ids;
+    if(fresh.length){
+      toast('🆕 طلب حساب جديد: '+fresh[0].name+(fresh.length>1?' و'+(fresh.length-1)+' كمان':''));
+      try{ if(navigator.vibrate) navigator.vibrate([80,60,80]); }catch(e){}
+      try{ await glvSyncParticipants(true); }catch(e){}
+      var a = document.activeElement; if(!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) && state.view==='admin'){ try{ render(); }catch(e){} }
+    }
+  }catch(e){}
+}, 8000);
+if(typeof ADMIN_HUB_ITEMS!=='undefined'){
+  ADMIN_HUB_ITEMS.push({group:'people', tab:'signreq', short:'موافقة على الحسابات الجديدة', desc:'طلبات إنشاء الحساب الجديدة — وافق أو ارفض', icon:'🆕', label:'طلبات إنشاء حساب', color:'linear-gradient(145deg,#5FE0A4,#2AA7FF)'});
+}
+})();
+</script>
+
 <script id="pwreset-module">
 /* ===== نسيت الباسورد: المشارك يطلب من شاشة الدخول → الأدمن يوافق → المشارك يحط باسورد جديد (مرة واحدة، من نفس الجهاز، خلال 24 ساعة) ===== */
 (function(){
@@ -63454,7 +63620,7 @@ var MAP = {digest:'care', care:'care', rate:'care', remind:'care', bdaygreet:'ca
   status:'content', mystyle:'content', contests:'games', social:'people'};
 ADMIN_HUB_ITEMS.forEach(function(it){ if(MAP[it.tab]) it.group = MAP[it.tab]; });
 var ORDER = ['attendance','audit','analytics','alerts','reports',
-  'participants','reg','servants','classes','structure','social','mymeeting','askfather','pwreset',
+  'participants','reg','servants','classes','structure','social','mymeeting','askfather','signreq','pwreset',
   'digest','care','rate','remind','bdaygreet','opinions',
   'quiz','bgames','fun','quizq','contests','gamecfg','medals',
   'dailygift','shop','ceremony','points','ptsrc','stickers','cardshop',
