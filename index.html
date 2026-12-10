@@ -48976,7 +48976,7 @@ function evAdmin(e){
         var id = esc(e.id), B_ = function(act, label, cls){ return '<button type="button" class="bk-btn sm'+(cls?' '+cls:'')+'" data-bk="'+act+'" data-id="'+id+'">'+label+'</button>'; };
         var canNudge = !(isPast(e)||isClosed(e));
         var main = B_('manifest','🚌 قايمة الركاب','bk-pri') + B_('scan','📷 مسح التذاكر','bk-pri') + '' + (e.id===KH_ID && ids.length ? B_('rosterimg','🖼️ تحميل كشف الأسماء كصورة','bk-pri bk-wide') : '');
-        var comm = B_('remind','🔔 ذكّر المحجوزين') + (canNudge ? B_('nudge','⏳ نبّه اللي لسه') : '') + B_('msg','📣 رسالة للحاجزين') + B_('estats','📊 إحصائيات');
+        var cancN = (e.canc||[]).length, cancNew = cancUnseen(e); var comm = B_('remind','🔔 ذكّر المحجوزين') + (cancN ? B_('canclist','🚫 الملغيين ('+cancN+')'+(cancNew?' 🔴 '+cancNew+' جديد':'')) : '') + (canNudge ? B_('nudge','⏳ نبّه اللي لسه') : '') + B_('msg','📣 رسالة للحاجزين') + B_('estats','📊 إحصائيات');
         var sets = B_('toggle', open?'🔒 اقفل الحجز':'🔓 افتح الحجز') + B_('cap','✏️ السعة') + B_('edest','🏛️ مكان الرحلة'+(e.destMaps?' ✅':'')) + B_('bkset','⚙️ إعدادات الحجز')
           + (e.id===KH_ID ? B_('khhide', e.hidden?'👁️ إظهار للمشاركين':'🙈 إخفاء عن المشاركين') + B_('vwaud','👁️ مين يشوف الأسماء ('+((e.viewers&&e.viewers.length)||0)+')') + B_('adaud','📢 مين يشوف ('+((e.adTo&&e.adTo.length)?e.adTo.length+' بس':'الكل')+')') : '')
           + B_('eimg','🖼️ الغلاف') + (im.cover ? B_('ecrop','✂️ قص الغلاف') : '') + B_('eph','📷 صور المكان'+((im.photos||[]).length?' ('+im.photos.length+')':''))
@@ -49210,11 +49210,39 @@ async function cancelBook(id){
   if(r.paid && r.via==='visa') msg += canRefund ? '\nهيتردّلك العربون ('+dep(e)+' نقطة).' : '\nالعربون مش بيترد قبل الفعالية بأقل من ٢٤ ساعة.';
   if(!confirm(msg)) return;
   var promoted = [];
-  await ju(KEY, function(o){ o = base(o); promoted = []; var x = o.events.find(function(y){ return y.id===id; }); if(x && x.res && x.res[pid]){ delete x.res[pid]; if(x.att) delete x.att[pid]; promoteIn(x, promoted); } return o; });
+  await ju(KEY, function(o){ o = base(o); promoted = []; var x = o.events.find(function(y){ return y.id===id; }); if(x && x.res && x.res[pid]){ var cr = x.res[pid]; x.canc = x.canc || []; x.canc.push({pid:String(pid), name:cr.name||'', phone:cr.phone||'', n:1+((cr.guests&&cr.guests.length)||0), paid:!!cr.paid, ts:Date.now()}); if(x.canc.length>200) x.canc = x.canc.slice(-200); delete x.res[pid]; if(x.att) delete x.att[pid]; promoteIn(x, promoted); } return o; });
   if(canRefund) await refund(pid, dep(e), e, 'إلغاء الحجز');
   notifyPromoted(promoted, e);
   showToast('اتلغى الحجز'); await refresh();
 }
+function cancSeenKey(id){ return 'bk-canc-seen-'+id; }
+function cancSeen(id){ try{ return +localStorage.getItem(cancSeenKey(id))||0; }catch(_){ return 0; } }
+function cancUnseen(e){ var t = cancSeen(e.id); return (e.canc||[]).filter(function(c){ return c.ts > t; }).length; }
+function openCancList(id){
+  var e = evt(id); if(!e) return;
+  var L = (e.canc||[]).slice().sort(function(a,b){ return b.ts-a.ts; }), t0 = cancSeen(id);
+  try{ localStorage.setItem(cancSeenKey(id), String(Date.now())); }catch(_){}
+  var rows = L.map(function(c, i){
+    var d = new Date(c.ts), tm = d.toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+    var nm = c.name || pname(c.pid) || '—';
+    return '<div class="bk-r" style="cursor:default"><span class="bk-r-n">'+(i+1)+'</span><div class="fx-av bk-r-gav">'+bkInit(nm)+'</div><div class="bk-r-m"><b>'+esc(nm)+'</b>'+(c.phone?'<small><span dir="ltr">'+esc(c.phone)+'</span></small>':'')+'<small>🕒 '+esc(tm)+(c.n>1?' · '+c.n+' مقاعد':'')+(c.paid?' · دفع عربون':'')+'</small></div><span class="bk-r-p">'+(c.ts>t0?'🔴 جديد':'🚫 لغى')+'</span></div>';
+  }).join('');
+  var ov = overlay('bk-fm bk-rv', '<button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div style="width:min(96vw,560px);margin:0 auto"><div class="bk-ft" style="text-align:center;margin-bottom:12px">🚫 اللي لغوا الحجز — «'+esc(e.title)+'» ('+L.length+')</div><div style="display:flex;flex-direction:column;gap:8px">'+(rows||'<div class="fx-hint">مفيش حد لغى.</div>')+'</div>'+(L.length?'<div class="bk-btns" style="margin-top:14px"><button type="button" class="bk-btn ghost" data-bk="canclear" data-id="'+esc(id)+'">🧹 مسح السجل</button></div>':'')+'</div>');
+  ov.style.justifyContent = 'flex-start'; ov.style.overflowY = 'auto'; ov.style.padding = '60px 14px 30px'; ov.style.alignItems = 'stretch';
+  try{ render(); }catch(_){}
+}
+var cancBoot = Date.now();
+setInterval(function(){
+  try{
+    if(!state || !state.adminUnlocked || document.hidden || navigator.onLine===false) return;
+    var before = {}; (B.events||[]).forEach(function(e){ before[e.id] = (e.canc||[]).length; });
+    load(true).then(function(){
+      var hit = null;
+      (B.events||[]).forEach(function(e){ var c = e.canc||[]; if(c.length > (before[e.id]||0)){ var last = c[c.length-1]; if(last && last.ts > cancBoot) hit = {e:e, c:last}; } });
+      if(hit){ showToast('🚫 '+(hit.c.name||'مخدوم')+' لغى حجزه في «'+hit.e.title+'»'); try{ if(navigator.vibrate) navigator.vibrate([100,60,100]); }catch(_){} var a = document.activeElement; if(!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) && state.view==='admin'){ try{ render(); }catch(_){} } }
+    }).catch(function(){});
+  }catch(_){}
+}, 12000);
 var RB_CAP = 33;
 function rbGuestKeys(e, pid){ return Object.keys(e.wait||{}).filter(function(k){ var w = (e.wi||{})[k]; return w && w.owner===String(pid) && w.rbg; }); }
 function rbUsedSeats(e){ var u = 0; Object.keys(e.wait||{}).forEach(function(k){ u += 1 + ((e.wi||{})[k] ? gOf(e.wi[k]).length : 0); }); return u; }
@@ -49695,6 +49723,8 @@ document.addEventListener('click', function(ev){
   }
   else if(a==='adaud') khAudience(id);
   else if(a==='vwaud') openViewers(id);
+  else if(a==='canclist') openCancList(id);
+  else if(a==='canclear'){ if(!confirm('تمسح سجل الملغيين؟')) return; mut(id, function(x){ delete x.canc; }).then(function(){ var o = el.closest('.bk-ov'); if(o) o.remove(); showToast('اتمسح السجل'); return refresh(); }); }
   else if(a==='vwpick'){ var vo = el.closest('.bk-ov'); if(vo) vo.querySelectorAll('.vw-chk').forEach(function(c){ if(c.closest('label').style.display!=='none') c.checked = el.dataset.v==='1'; }); }
   else if(a==='vwsave'){ var vo2 = el.closest('.bk-ov'); if(vo2){ var vids = Array.prototype.map.call(vo2.querySelectorAll('.vw-chk:checked'), function(c){ return c.value; }); mut(id, function(x){ if(vids.length) x.viewers = vids; else delete x.viewers; }).then(function(){ vo2.remove(); showToast(vids.length ? 'اتفعّلت رؤية الأسماء لـ '+vids.length+' مشارك 👁️' : 'اتلغت رؤية الأسماء'); return refresh(); }); } }
   else if(a==='rosterview') openRosterView(id);
