@@ -49243,6 +49243,47 @@ setInterval(function(){
     }).catch(function(){});
   }catch(_){}
 }, 12000);
+async function demoteToWait(id, pid, r0){
+  var done = false, e0 = evt(id);
+  await ju(KEY, function(o){ o = base(o); var x = o.events.find(function(y){ return y.id===id; }); if(!x || !x.res || !x.res[pid]) return o;
+    var r = x.res[pid]; x.wait = x.wait || {}; x.wi = x.wi || {};
+    var first = Object.keys(x.wait).reduce(function(m,k){ return Math.min(m, +x.wait[k]||m); }, Date.now());
+    x.wait[pid] = first - 1; x.wi[pid] = {note:r.note||'', stop:r.stop||'', name:r.name||'', phone:r.phone||'', guests:gOf(r)}; if(r.ext) x.wi[pid].ext = 1;
+    delete x.res[pid]; if(x.att) delete x.att[pid]; done = true; return o; });
+  if(done && r0 && r0.paid && r0.via==='visa' && e0 && dep(e0)>0){ try{ await refund(pid, dep(e0), e0, 'اتنقل للانتظار'); }catch(_){} }
+  if(done && person(pid) && e0){ try{ pushNotification(pid, (isRB(e0)?'🚌 اتنقل اسمك للأتوبيس الاحتياطي':'⏳ اتنقل اسمك لقايمة الانتظار')+' في «'+e0.title+'»', '🔁'); }catch(_){} }
+  return done;
+}
+function openSwapPicker(id, wid){
+  var e = evt(id); if(!e) return;
+  var ks = Object.keys(e.res||{}).sort(function(a,b){ return (+(R(e,a)||{}).ts||0)-(+(R(e,b)||{}).ts||0); });
+  var w0 = (e.wi||{})[wid]||{}, need = 1+gOf(w0).length;
+  var rows = ks.map(function(k, i){ var r = R(e,k), g = gOf(r), nm = String(r.name||pname(k)||'');
+    return '<div class="bk-r" style="cursor:default"><span class="bk-r-n">'+(i+1)+'</span>'+(person(k)?av(person(k)):'<div class="fx-av bk-r-gav">'+bkInit(nm)+'</div>')+'<div class="bk-r-m"><b>'+esc(nm)+'</b><small>'+(1+g.length)+' مقعد'+(r.paid?' · دفع عربون':'')+'</small></div><button type="button" class="bk-btn sm" data-bk="wswap" data-id="'+esc(id)+'" data-pid="'+esc(wid)+'" data-out="'+esc(k)+'">⬇️ ينزل</button></div>'; }).join('');
+  var ov = overlay('bk-fm bk-rv', '<button type="button" class="bk-ov-x" data-bk="ovclose">✕</button><div style="width:min(96vw,560px);margin:0 auto"><div class="bk-ft" style="text-align:center;margin-bottom:6px">🔁 الأساسي مليان</div><div class="bk-fs" style="text-align:center;margin-bottom:12px">اختار مين ينزل '+(isRB(e)?'للأتوبيس الاحتياطي':'للانتظار')+' عشان «'+esc(w0.name||pname(wid))+'» ('+need+' مقعد) ياخد مكانه</div><div style="display:flex;flex-direction:column;gap:8px">'+rows+'</div></div>');
+  ov.style.justifyContent = 'flex-start'; ov.style.overflowY = 'auto'; ov.style.padding = '60px 14px 30px'; ov.style.alignItems = 'stretch';
+}
+async function swapMain(id, wid, outPid){
+  var e0 = evt(id), ok = false, short = false, outRec = e0 && R(e0, outPid);
+  await ju(KEY, function(o){ o = base(o); var x = o.events.find(function(y){ return y.id===id; }); if(!x || !x.res || !x.res[outPid] || !x.wait || !x.wait[wid]) return o;
+    var w0 = (x.wi||{})[wid]||{}, r = x.res[outPid];
+    var after = seatsOf(x) - 1 - gOf(r).length + 1 + gOf(w0).length;
+    if(+x.cap>0 && after > +x.cap){ short = true; return o; }
+    x.wi = x.wi || {};
+    var first = Object.keys(x.wait).reduce(function(m,k){ return Math.min(m, +x.wait[k]||m); }, Date.now());
+    delete x.wait[wid]; delete x.wi[wid];
+    x.wait[outPid] = first - 1; x.wi[outPid] = {note:r.note||'', stop:r.stop||'', name:r.name||'', phone:r.phone||'', guests:gOf(r)}; if(r.ext) x.wi[outPid].ext = 1;
+    delete x.res[outPid]; if(x.att) delete x.att[outPid];
+    var rec = {ts:Date.now(), paid:0, via:'wait', note:w0.note||'', stop:w0.stop||'', name:w0.name||'', phone:w0.phone||'', guests:gOf(w0)}; if(w0.ext) rec.ext = 1; x.res[wid] = rec; ok = true; return o; });
+  if(short){ showToast('المقاعد مش كفاية — اللي هينزل مقاعده أقل من اللي طالع', true); return false; }
+  if(ok && e0){
+    if(outRec && outRec.paid && outRec.via==='visa' && dep(e0)>0){ try{ await refund(outPid, dep(e0), e0, 'اتنقل للانتظار'); }catch(_){} }
+    if(person(wid)){ try{ notifyPromoted([wid], e0); }catch(_){} }
+    if(person(outPid)){ try{ pushNotification(outPid, (isRB(e0)?'🚌 اتنقل اسمك للأتوبيس الاحتياطي':'⏳ اتنقل اسمك لقايمة الانتظار')+' في «'+e0.title+'»', '🔁'); }catch(_){} }
+    showToast('اتبدّلوا ✅');
+  }
+  return ok;
+}
 var RB_CAP = 33;
 function rbGuestKeys(e, pid){ return Object.keys(e.wait||{}).filter(function(k){ var w = (e.wi||{})[k]; return w && w.owner===String(pid) && w.rbg; }); }
 function rbUsedSeats(e){ var u = 0; Object.keys(e.wait||{}).forEach(function(k){ u += 1 + ((e.wi||{})[k] ? gOf(e.wi[k]).length : 0); }); return u; }
@@ -49459,6 +49500,7 @@ function bkRowSheet(e, pid, r){
     + (e.id===KH_ID ? act('aticket','🎫','التذكرة وإرسالها') : '')
     + act('att', came?'↩︎':'✅', came?'إلغاء الحضور':'تسجيل حضور')
     + (d && !r.paid ? act('markpaid','💵','تأكيد العربون كاش') : '')
+    + act('demote','⬇️', isRB(e) ? 'نقله للأتوبيس الاحتياطي' : 'نقله للانتظار')
     + act('kick','🗑️','شيله من الحجز','danger')
     + '</div></div>');
   ov.addEventListener('click', function(ev){ var b = ev.target.closest && ev.target.closest('[data-bk]'); if(b && b.dataset.bk!=='ovclose' && b.dataset.bk!=='rowinfo' && b.dataset.bk!=='gticket' && b.dataset.bk!=='gatt') setTimeout(function(){ ov.remove(); }, 0); else if(ev.target===ov) ov.remove(); });
@@ -49669,6 +49711,10 @@ document.addEventListener('click', function(ev){
   else if(a==='cap'){ var e = evt(id); if(!e) return; var v = prompt('عدد الأماكن (0 = مفتوح بدون حد)', e.cap||0); if(v===null) return; var n = Math.max(0, Math.min(2000, parseInt(v,10)||0)); var pr = []; ju(KEY, function(o){ o = base(o); pr = []; var x = o.events.find(function(y){ return y.id===id; }); if(x){ x.cap = n; promoteIn(x, pr); } return o; }).then(function(){ notifyPromoted(pr, e); return refresh(); }); }
   else if(a==='kick'){ var e1 = evt(id), r1 = e1 && R(e1, pid), pr1 = []; if(!e1||!r1) return; if(!confirm('تشيل '+pname(pid)+' من الحجز؟'+(r1.paid&&r1.via==='visa'?'\nهيتردّله العربون.':''))) return;
     ju(KEY, function(o){ o = base(o); pr1 = []; var x = o.events.find(function(y){ return y.id===id; }); if(x && x.res){ delete x.res[pid]; if(x.att) delete x.att[pid]; promoteIn(x, pr1); } return o; }).then(function(){ if(r1.paid && r1.via==='visa') return refund(pid, dep(e1), e1, 'اتشال الحجز'); }).then(function(){ notifyPromoted(pr1, e1); return refresh(); }); }
+  else if(a==='demote'){ var ed = evt(id), rd = ed && R(ed, pid); if(!ed||!rd) return; var lbl = isRB(ed) ? 'الأتوبيس الاحتياطي' : 'الانتظار';
+    if(!confirm('تنقل '+pname(pid)+' لـ'+lbl+'؟\nهيتحط في أول الصف، وهيفضى مكانه في الأساسي.'+(rd.paid&&rd.via==='visa'?'\nهيتردّله العربون.':''))) return;
+    demoteToWait(id, pid, rd).then(function(ok){ if(ok){ showToast('اتنقل لـ'+lbl+' ✅ — اضغط «نقل للحجز» على اللي عايز تحطه مكانه'); } return refresh(); }); }
+  else if(a==='wswap'){ var oo = el.closest('.bk-ov'); swapMain(id, pid, el.dataset.out).then(function(ok){ if(oo) oo.remove(); return refresh(); }); }
   else if(a==='kickwait') mut(id, function(e){ if(e.wait) delete e.wait[pid]; if(e.wi) delete e.wi[pid]; }).then(refresh);
   else if(a==='addp'){ var s = document.getElementById('bk-sel-'+id); var v2 = s && s.value; if(!v2){ showToast('اختار مشارك الأول', true); return; } var gi = document.getElementById('bk-gst-'+id), gl = gi ? String(gi.value).split(/[\n،,]+/).map(function(z){ return z.trim(); }).filter(Boolean).slice(0,9) : [], full = false; mut(id, function(e){ e.res = e.res||{}; if(+e.cap>0 && seatsOf(e)+1+gl.length>+e.cap){ full = true; return; } var rec = {ts:Date.now(), paid:0, via:'admin'}; if(gl.length) rec.guests = gl; e.res[v2] = rec; if(e.wait) delete e.wait[v2]; }).then(refresh).then(function(){ var ek = evt(id), rk = ek && R(ek, v2); if(full){ showToast('الأماكن مش كفاية للعدد ده', true); return; } if(ek && ek.id===KH_ID && rk){ showToast('اتحجز ✅ — دي تذكرته'); khTicket(ek, v2, rk); } }); }
   else if(a==='addx'){ var xn = document.getElementById('bk-xn-'+id), xp = document.getElementById('bk-xp-'+id), xg = document.getElementById('bk-xg-'+id);
@@ -49697,7 +49743,7 @@ document.addEventListener('click', function(ev){
     mut(id, function(e){ e.wait = e.wait||{}; e.wi = e.wi||{}; var nm = wName.toLowerCase(); var same = function(r){ return r && String(r.name||'').trim().toLowerCase()===nm && String(r.phone||'')===wPhone; }; if(Object.keys(e.res||{}).some(function(k){ return same(R(e,k)); }) || Object.keys(e.wait).some(function(k){ return same(e.wi[k]); })){ wDup = true; return; } e.wait[wPid] = Date.now(); e.wi[wPid] = {name:wName, phone:wPhone, guests:wGl, ext:1}; }).then(refresh).then(function(){ showToast(wDup ? 'الاسم ده موجود بالفعل' : 'اتضاف لقايمة الانتظار ⏳', wDup); });
   }
   else if(a==='wpromote'){ var ewp = evt(id); if(!ewp) return; var wpOk = false, wpFull = false, wpId = pid;
-    mut(id, function(e){ e.res = e.res||{}; if(!e.wait || !e.wait[wpId]) return; var w0 = (e.wi||{})[wpId]||{}; if(+e.cap>0 && seatsOf(e)+1+gOf(w0).length>+e.cap){ wpFull = true; return; } delete e.wait[wpId]; if(e.wi) delete e.wi[wpId]; var rec = {ts:Date.now(), paid:0, via:'wait', note:w0.note||'', stop:w0.stop||'', name:w0.name||'', phone:w0.phone||'', guests:gOf(w0)}; if(w0.ext) rec.ext = 1; e.res[wpId] = rec; wpOk = true; }).then(refresh).then(function(){ if(wpFull){ showToast('الأماكن مش كفاية — افتح أتوبيس احتياطي أو زوّد السعة', true); return; } if(wpOk){ showToast('اتنقل للحجز ✅'); if(person(wpId)){ try{ notifyPromoted([wpId], ewp); }catch(_){} } } });
+    mut(id, function(e){ e.res = e.res||{}; if(!e.wait || !e.wait[wpId]) return; var w0 = (e.wi||{})[wpId]||{}; if(+e.cap>0 && seatsOf(e)+1+gOf(w0).length>+e.cap){ wpFull = true; return; } delete e.wait[wpId]; if(e.wi) delete e.wi[wpId]; var rec = {ts:Date.now(), paid:0, via:'wait', note:w0.note||'', stop:w0.stop||'', name:w0.name||'', phone:w0.phone||'', guests:gOf(w0)}; if(w0.ext) rec.ext = 1; e.res[wpId] = rec; wpOk = true; }).then(refresh).then(function(){ if(wpFull){ openSwapPicker(id, wpId); return; } if(wpOk){ showToast('اتنقل للحجز ✅'); if(person(wpId)){ try{ notifyPromoted([wpId], ewp); }catch(_){} } } });
   }
   else if(a==='markpaid'){ var e3 = evt(id); mut(id, function(x){ var rr = R(x, pid); if(rr){ rr.paid = Date.now(); rr.via = rr.via||'cash'; x.res[pid] = rr; } }).then(function(){ try{ pushNotification(pid, '✅ اتأكد استلام عربونك في «'+(e3?e3.title:'')+'»', '💵'); }catch(_){} showToast('اتأكد العربون ✅'); return refresh(); }); }
   else if(a==='gatt'){ var egA = evt(id), rgA = egA && R(egA, pid), gnA = rgA ? gOf(rgA)[+el.dataset.gi] : null; if(!gnA) return; var gkA = mfKey(pid, gnA);
